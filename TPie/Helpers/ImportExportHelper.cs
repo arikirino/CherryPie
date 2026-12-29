@@ -80,8 +80,10 @@ namespace TPie.Helpers
                     var typeString = (string?)JObject.Parse(jsonString)["$type"];
                     if (typeString == null) continue;
 
-                    Type? type = Type.GetType(typeString);
-                    if (type == null || type != typeof(Ring)) continue;
+                    bool isRingType =
+                        typeString.StartsWith("TPie.Models.Ring", StringComparison.Ordinal) ||
+                        typeString.StartsWith("CherryPie.Models.Ring", StringComparison.Ordinal);
+                    if (!isRingType) continue;
 
                     Ring? ring = JsonConvert.DeserializeObject<Ring>(jsonString);
                     if (ring == null) continue;

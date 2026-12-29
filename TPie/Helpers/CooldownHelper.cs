@@ -3,53 +3,62 @@ using System;
 
 namespace TPie.Helpers
 {
+    internal readonly struct CooldownInfo
+    {
+        public readonly float Elapsed;
+        public readonly float Total;
+        public readonly int Charges;
+        public readonly ushort MaxCharges;
+
+        public bool IsOnCooldown => Total > 0f && Elapsed > 0f && Elapsed < Total;
+
+        public CooldownInfo(float elapsed, float total, int charges, ushort maxCharges)
+        {
+            Elapsed = elapsed;
+            Total = total;
+            Charges = charges;
+            MaxCharges = maxCharges;
+        }
+    }
+
     internal static unsafe class CooldownHelper
     {
         public static uint GetSpellActionId(uint actionId) => ActionManager.Instance()->GetAdjustedActionId(actionId);
 
-        public static ushort GetMaxCharges(uint actionId) => Plugin.ObjectTable.LocalPlayer == null ? (ushort)1 : Math.Max((ushort)1, ActionManager.GetMaxCharges(actionId, Plugin.ObjectTable.LocalPlayer.Level));
+        public static ushort GetMaxCharges(uint actionId) =>
+            Plugin.ObjectTable.LocalPlayer == null
+                ? (ushort)1
+                : Math.Max((ushort)1, ActionManager.GetMaxCharges(actionId, Plugin.ObjectTable.LocalPlayer.Level));
 
-        public static int GetCharges(uint actionId)
+        public static CooldownInfo GetCooldownInfo(ActionType type, uint actionId)
         {
-            float elapsed = ActionManager.Instance()->GetRecastTimeElapsed(ActionType.Action, GetSpellActionId(actionId));
-            ushort maxCharges = GetMaxCharges(actionId);
+            ActionManager* am = ActionManager.Instance();
+            if (am == null) return default;
+
+            uint adjustedId = type == ActionType.Action ? am->GetAdjustedActionId(actionId) : actionId;
+            float rawTotal = am->GetRecastTime(type, adjustedId);
+            float rawElapsed = am->GetRecastTimeElapsed(type, adjustedId);
+
+            if (type != ActionType.Action)
+            {
+                return new CooldownInfo(rawElapsed, rawTotal, rawElapsed == 0f ? 1 : 0, 1);
+            }
+
+            ushort maxCharges = GetMaxCharges(adjustedId);
             if (maxCharges <= 1)
             {
-                return elapsed == 0 ? 1 : 0;
+                return new CooldownInfo(rawElapsed, rawTotal, rawElapsed == 0f ? 1 : 0, 1);
             }
 
-            float recastTime = GetRecastTime(ActionType.Action, actionId);
-            return recastTime == 0 ? maxCharges : (int)(elapsed / recastTime);
-        }
-
-        public static float GetRecastTimeElapsed(ActionType type, uint actionId)
-        {
-            float total = GetRecastTime(type, actionId);
-            float elapsed = ActionManager.Instance()->GetRecastTimeElapsed(type, GetSpellActionId(actionId));
-
-            if (type == ActionType.Action)
+            float perChargeTotal = rawTotal / maxCharges;
+            int charges = perChargeTotal <= 0f ? maxCharges : (rawElapsed <= 0f ? maxCharges : (int)(rawElapsed / perChargeTotal));
+            float chargeElapsed = rawElapsed;
+            if (chargeElapsed > perChargeTotal && perChargeTotal > 0f)
             {
-                ushort maxCharges = GetMaxCharges(actionId);
-
-                if (maxCharges > 1 && elapsed > total)
-                {
-                    elapsed -= total;
-                }
+                chargeElapsed %= perChargeTotal;
             }
 
-            return elapsed;
-        }
-
-        public static float GetRecastTime(ActionType type, uint actionId)
-        {
-            float recast = ActionManager.Instance()->GetRecastTime(type, GetSpellActionId(actionId));
-
-            if (type == ActionType.Action)
-            {
-                recast /= GetMaxCharges(actionId);
-            }
-
-            return recast;
+            return new CooldownInfo(chargeElapsed, perChargeTotal, charges, maxCharges);
         }
     }
 }

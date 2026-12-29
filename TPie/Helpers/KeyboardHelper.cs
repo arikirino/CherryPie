@@ -40,14 +40,18 @@ namespace TPie.Helpers
 
         public void Update()
         {
-            GetKeyboardState(_keyStates);
+            _isGameFocused = CheckGameFocused();
+            if (_isGameFocused)
+            {
+                GetKeyboardState(_keyStates);
+            }
         }
 
         public bool IsKeyPressed(int key)
         {
-            if (!IsGameFocused()) return false;
+            if (!_isGameFocused || (uint)key >= 256) return false;
 
-            if (key != (int)Keys.Back && !_supportedKeys.Contains((Keys)key))
+            if (key != (int)Keys.Back && !_supportedKeyLookup[key])
             {
                 return false;
             }
@@ -57,14 +61,14 @@ namespace TPie.Helpers
 
         public bool IsEscapePressed()
         {
-            if (!IsGameFocused()) return false;
+            if (!_isGameFocused) return false;
 
             return _keyStates[(int)Keys.Escape] > 1;
         }
 
         public int GetKeyPressed()
         {
-            if (!IsGameFocused()) return 0;
+            if (!_isGameFocused) return 0;
 
             for (int i = 0; i < _supportedKeys.Count; i++)
             {
@@ -78,7 +82,22 @@ namespace TPie.Helpers
             return 0;
         }
 
-        private byte[] _keyStates;
+        private readonly byte[] _keyStates;
+        private bool _isGameFocused;
+        private static readonly bool[] _supportedKeyLookup;
+
+        static KeyboardHelper()
+        {
+            _supportedKeyLookup = new bool[256];
+            for (int i = 0; i < _supportedKeys.Count; i++)
+            {
+                int k = (int)_supportedKeys[i];
+                if ((uint)k < 256)
+                {
+                    _supportedKeyLookup[k] = true;
+                }
+            }
+        }
 
         private static List<Keys> _supportedKeys = new List<Keys>()
         {
@@ -205,7 +224,7 @@ namespace TPie.Helpers
         [DllImport("user32.dll")]
         private static extern int GetWindowThreadProcessId(IntPtr handle, out int processId);
 
-        private bool IsGameFocused()
+        private static bool CheckGameFocused()
         {
             var foregroundWindowHandle = GetForegroundWindow();
             if (foregroundWindowHandle == IntPtr.Zero) return false;

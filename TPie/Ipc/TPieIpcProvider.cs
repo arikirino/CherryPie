@@ -5,7 +5,7 @@ namespace TPie.Ipc
 {
     internal sealed class TPieIpcProvider : IDisposable
     {
-        private const string IsRingActiveName = "TPie.IsRingActive";
+        private const string IsRingActiveName = "CherryPie.IsRingActive";
 
         private readonly ICallGateProvider<bool> _isRingActiveProvider;
 

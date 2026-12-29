@@ -71,8 +71,8 @@ namespace TPie.Helpers
 
                 string guid = _registerWithSearch.InvokeFunc(
                     Plugin.PluginInterface.InternalName,
-                    "TPie Ring Settings: " + ring.Name,
-                    "tpie " + ring.Name,
+                    "Cherry Pie Ring Settings: " + ring.Name,
+                    "cherrypie " + ring.Name,
                     66472
                 );
 

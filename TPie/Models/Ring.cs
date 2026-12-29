@@ -62,7 +62,7 @@ namespace TPie.Models
         public bool IsActive { get; private set; } = false;
         public bool HasInventoryItems { get; private set; } = false;
 
-        private List<RingElement> _validItems = null!;
+        private readonly List<RingElement> _validItems = new List<RingElement>();
         private int _previousCount = 0;
 
         private Vector2? _center = null;
@@ -78,8 +78,15 @@ namespace TPie.Models
         private double _animEndTime = -1;
         private double _animProgress = 0;
         private double _angleOffset = 0;
-        private float[] _itemsDistanceScales = null!;
-        private float[] _itemsAlpha = null!;
+        private float[] _itemsDistanceScales = Array.Empty<float>();
+        private float[] _itemsAlpha = Array.Empty<float>();
+        private float[] _itemsAnimScales = Array.Empty<float>();
+        private float[] _currentItemScales = Array.Empty<float>();
+        private Vector2[] _itemPositions = Array.Empty<Vector2>();
+        private float[] _itemScales = Array.Empty<float>();
+        private Vector2 _currentLineEndPos = Vector2.Zero;
+        private bool _hasLineEndPos = false;
+        private double _lastDrawTime = 0;
 
         public Ring(string name, Vector4 color, KeyBind keyBind, float radius, Vector2 itemSize)
         {
@@ -95,8 +102,12 @@ namespace TPie.Models
         public void Preview(Vector2 position)
         {
             _center = position;
-            SetAnimState(AnimationState.Opened);
-            Previewing = true;
+            if (!Previewing)
+            {
+                Previewing = true;
+                RefreshValidItems();
+                SetAnimState(AnimationState.Opened);
+            }
         }
 
         public void EndPreview()
@@ -105,27 +116,55 @@ namespace TPie.Models
             Previewing = false;
         }
 
-        public bool Update()
+        private void RefreshValidItems()
         {
-            HasInventoryItems = Items.FirstOrDefault(item => item is ItemElement) != null;
-            _validItems = Items.Where(o => o.IsValid() && o != QuickActionElement).ToList();
+            bool hasItems = false;
+            for (int i = 0; i < Items.Count; i++)
+            {
+                if (Items[i] is ItemElement)
+                {
+                    hasItems = true;
+                    break;
+                }
+            }
+
+            HasInventoryItems = hasItems;
+            if (hasItems)
+            {
+                ItemsHelper.Instance?.EnsureFresh();
+            }
+
+            RingElement? quickAction = QuickActionElement;
+            _validItems.Clear();
+            for (int i = 0; i < Items.Count; i++)
+            {
+                RingElement item = Items[i];
+                if (item != quickAction && item.IsValid())
+                {
+                    _validItems.Add(item);
+                }
+            }
 
             if (_previousCount != _validItems.Count)
             {
                 SetAnimState(_animState);
                 _previousCount = _validItems.Count;
             }
+        }
 
+        public bool Update()
+        {
             if (Previewing)
             {
+                RefreshValidItems();
                 return true;
             }
 
             KeyBind currentKeyBind = CurrentKeybind();
 
             // click to select in toggle mode
-            if (!Previewing &&
-                currentKeyBind.Toggle &&
+            if (currentKeyBind.Toggle &&
+                IsActive &&
                 ImGui.GetIO().MouseClicked[0] &&
                 ((_selectedIndex >= 0 && _selectedIndex < _validItems.Count) || _quickActionSelected))
             {
@@ -139,6 +178,7 @@ namespace TPie.Models
                 return false;
             }
 
+            RefreshValidItems();
             _canExecuteAction = !KeyBind.Toggle || !PreventActionOnClose;
 
             IsActive = _validItems.Count > 0;
@@ -159,7 +199,6 @@ namespace TPie.Models
                     if (_animState == AnimationState.Opened &&
                         _center != null &&
                         _selectedIndex >= 0 &&
-                        _validItems != null &&
                         _selectedIndex < _validItems.Count)
                     {
                         _validItems[_selectedIndex].ExecuteAction();
@@ -212,7 +251,7 @@ namespace TPie.Models
 
             if (_animState == AnimationState.Closed) return;
 
-            int count = _validItems?.Count ?? 0;
+            int count = _validItems.Count;
             Vector2 center = _center!.Value;
             Vector2 margin = new Vector2(400, 400);
             Vector2 radius = new Vector2(Radius);
@@ -271,8 +310,13 @@ namespace TPie.Models
                 mousePos = center + Vector2.Normalize(mousePos - center) * r;
             }
 
-            Vector2[] itemPositions = new Vector2[count];
-            float[] itemScales = new float[count];
+            if (_itemPositions.Length < count)
+            {
+                _itemPositions = new Vector2[count];
+                _itemScales = new float[count];
+            }
+            Vector2[] itemPositions = _itemPositions;
+            float[] itemScales = _itemScales;
 
             float rotation = (float)(Rotation * (Math.PI / 180f));
             float minDistance = float.MaxValue;
@@ -313,6 +357,10 @@ namespace TPie.Models
                 index++;
             }
 
+            double now = ImGui.GetTime();
+            float dt = _lastDrawTime > 0 ? (float)Math.Clamp(now - _lastDrawTime, 0.0, 0.05) : 0.016f;
+            _lastDrawTime = now;
+
             // center and line
             uint color = !Previewing && _selectedIndex >= 0 ? _baseColor : _lineColor;
             if (DrawLine)
@@ -321,29 +369,51 @@ namespace TPie.Models
 
                 if (!Previewing && _animState == AnimationState.Opened)
                 {
-                    Vector2 endPos = _selectedIndex >= 0 ? itemPositions[_selectedIndex] : mousePos;
-                    Vector2 direction = Vector2.Normalize(endPos - center);
-                    Vector2 startPos = center + direction * 9.5f;
-                    drawList.AddLine(startPos, endPos, color, 4);
+                    Vector2 targetEndPos = _selectedIndex >= 0 ? itemPositions[_selectedIndex] : mousePos;
+                    if (!_hasLineEndPos)
+                    {
+                        _currentLineEndPos = targetEndPos;
+                        _hasLineEndPos = true;
+                    }
+                    else
+                    {
+                        _currentLineEndPos = EasingHelper.Damp(_currentLineEndPos, targetEndPos, 24f, dt);
+                    }
 
-                    Vector2 endCircleCenter = endPos + direction * 3;
-                    drawList.AddCircleFilled(endCircleCenter, 4, color);
+                    Vector2 diff = _currentLineEndPos - center;
+                    if (diff.LengthSquared() > 1f)
+                    {
+                        Vector2 direction = Vector2.Normalize(diff);
+                        Vector2 startPos = center + direction * 9.5f;
+                        drawList.AddLine(startPos, _currentLineEndPos, color, 4);
+
+                        Vector2 endCircleCenter = _currentLineEndPos + direction * 3;
+                        drawList.AddCircleFilled(endCircleCenter, 4, color);
+                    }
                 }
             }
 
             // items
-            if (_validItems != null)
+            float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
+            for (int i = 0; i < count; i++)
             {
-                for (int i = 0; i < count; i++)
+                bool selected =
+                    DrawSelectionBackground && !Previewing &&
+                    _animState == AnimationState.Opened && i == _selectedIndex;
+
+                float targetHoverScale = 1f;
+                if (!Previewing && Plugin.Settings.AnimateIconSizes)
                 {
-                    bool selected =
-                        DrawSelectionBackground && !Previewing &&
-                        _animState == AnimationState.Opened && i == _selectedIndex;
-
-                    float scale = !Previewing && Plugin.Settings.AnimateIconSizes ? (selected ? 2f : itemScales[i]) : 1f;
-
-                    _validItems[i].Draw(itemPositions[i], ItemSize, scale, selected, _baseColor, _itemsAlpha[i], ShowTooltips, drawList);
+                    float proxT = Math.Clamp(itemScales[i] - 1f, 0f, 1f);
+                    targetHoverScale = selected
+                        ? hoverMax
+                        : 1f + (hoverMax - 1f) * proxT * 0.45f;
                 }
+
+                _currentItemScales[i] = EasingHelper.Damp(_currentItemScales[i], targetHoverScale, 18f, dt);
+                float finalScale = Math.Max(0.01f, _currentItemScales[i] * _itemsAnimScales[i]);
+
+                _validItems[i].Draw(itemPositions[i], ItemSize, finalScale, selected, _baseColor, _itemsAlpha[i], ShowTooltips, drawList);
             }
 
             // quick action
@@ -352,7 +422,7 @@ namespace TPie.Models
                 _quickActionSelected = DrawSelectionBackground && _selectedIndex == -1 && !Previewing && distanceToCenter <= ItemSize.Y * 2;
                 float alpha = _itemsAlpha.Length > 0 ? _itemsAlpha[0] : 1f;
                 uint selectionColor = alpha >= 1f ? _baseColor : 0;
-                float scale = !Previewing && Plugin.Settings.AnimateIconSizes && itemScales.Length > 0 && _quickActionSelected ? 2f : 1f;
+                float scale = !Previewing && Plugin.Settings.AnimateIconSizes && itemScales.Length > 0 && _quickActionSelected ? hoverMax : 1f;
 
                 QuickActionElement.Draw(center, ItemSize, scale, _quickActionSelected, selectionColor, alpha, ShowTooltips, drawList);
             }
@@ -463,9 +533,19 @@ namespace TPie.Models
 
             _animState = state;
 
-            int count = _validItems?.Count ?? 0;
-            _itemsDistanceScales = new float[count];
-            _itemsAlpha = new float[count];
+            int count = _validItems.Count;
+            if (_itemsDistanceScales.Length != count)
+            {
+                _itemsDistanceScales = count == 0 ? Array.Empty<float>() : new float[count];
+                _itemsAlpha = count == 0 ? Array.Empty<float>() : new float[count];
+                _itemsAnimScales = count == 0 ? Array.Empty<float>() : new float[count];
+                _currentItemScales = count == 0 ? Array.Empty<float>() : new float[count];
+                for (int i = 0; i < count; i++)
+                {
+                    _itemsAnimScales[i] = 1f;
+                    _currentItemScales[i] = 1f;
+                }
+            }
 
             // opened
             if (state == AnimationState.Opened || state == AnimationState.Closed)
@@ -475,15 +555,22 @@ namespace TPie.Models
                 _animating = false;
                 _angleOffset = 0;
 
+                float v = state == AnimationState.Opened ? 1f : 0f;
                 for (int i = 0; i < count; i++)
                 {
-                    _itemsDistanceScales[i] = state == AnimationState.Opened ? 1f : 0f;
-                    _itemsAlpha[i] = state == AnimationState.Opened ? 1f : 0f;
+                    _itemsDistanceScales[i] = v;
+                    _itemsAlpha[i] = v;
+                    _itemsAnimScales[i] = v;
+                    if (state == AnimationState.Closed)
+                    {
+                        _currentItemScales[i] = 1f;
+                    }
                 }
 
                 if (state == AnimationState.Closed)
                 {
                     _center = null;
+                    _hasLineEndPos = false;
                 }
                 return;
             }
@@ -500,7 +587,7 @@ namespace TPie.Models
             if (!_animating) { return; }
 
             double now = ImGui.GetTime();
-            int count = _validItems?.Count ?? 0;
+            int count = _validItems.Count;
 
             float animDuration = Plugin.Settings.AnimationDuration;
             if (now > _animEndTime)
@@ -517,54 +604,88 @@ namespace TPie.Models
             }
 
             RingAnimationType type = Plugin.Settings.AnimationType;
+            RingEasingType easing = Plugin.Settings.AnimationEasing;
+            float rawP = (float)Math.Clamp(_animProgress, 0.0, 1.0);
+            float easedP = EasingHelper.Ease(rawP, easing);
+            float clampedAlpha = Math.Clamp(easedP, 0f, 1f);
 
-            // spiral
-            if (type == RingAnimationType.Spiral)
+            // pop (radial bloom from center + smooth scale-in)
+            if (type == RingAnimationType.Pop)
             {
-                _angleOffset = -1.6f * (1 - _animProgress);
+                _angleOffset = 0;
+                float dist = 0.25f + 0.75f * easedP;
+                float itemScale = 0.55f + 0.45f * easedP;
 
                 for (int i = 0; i < count; i++)
                 {
-                    _itemsDistanceScales[i] = (float)_animProgress;
-                    _itemsAlpha[i] = (float)_animProgress;
+                    _itemsDistanceScales[i] = dist;
+                    _itemsAlpha[i] = clampedAlpha;
+                    _itemsAnimScales[i] = itemScale;
                 }
             }
 
-            // sequential
+            // bloom (staggered pop with gentle twist)
+            else if (type == RingAnimationType.Bloom)
+            {
+                _angleOffset = -0.35f * (1f - easedP);
+                float staggerSpan = 0.35f;
+                float itemWindow = 1f - staggerSpan;
+
+                for (int i = 0; i < count; i++)
+                {
+                    float start = count > 1 ? (i / (float)(count - 1)) * staggerSpan : 0f;
+                    float localT = Math.Clamp((rawP - start) / itemWindow, 0f, 1f);
+                    float localEased = EasingHelper.Ease(localT, easing);
+
+                    _itemsDistanceScales[i] = 0.35f + 0.65f * localEased;
+                    _itemsAlpha[i] = Math.Clamp(localEased, 0f, 1f);
+                    _itemsAnimScales[i] = 0.5f + 0.5f * localEased;
+                }
+            }
+
+            // spiral
+            else if (type == RingAnimationType.Spiral)
+            {
+                _angleOffset = -1.2f * (1f - easedP);
+
+                for (int i = 0; i < count; i++)
+                {
+                    _itemsDistanceScales[i] = easedP;
+                    _itemsAlpha[i] = clampedAlpha;
+                    _itemsAnimScales[i] = 0.6f + 0.4f * easedP;
+                }
+            }
+
+            // sequential (overlapping sleek wave)
             else if (type == RingAnimationType.Sequential)
             {
                 _angleOffset = 0;
+                float overlap = 0.55f;
+                float window = 1f - overlap;
 
                 for (int i = 0; i < count; i++)
                 {
-                    float start = i * (1f / count);
-                    float end = (i + 1) * (1f / count);
-                    float duration = end - start;
+                    float start = count > 1 ? (i / (float)(count - 1)) * overlap : 0f;
+                    float localT = Math.Clamp((rawP - start) / window, 0f, 1f);
+                    float localEased = EasingHelper.Ease(localT, easing);
 
-                    float p = 0;
-                    if (_animProgress > start && _animProgress <= end)
-                    {
-                        p = ((float)_animProgress - start) / duration;
-                    }
-                    else
-                    {
-                        p = _animProgress < start ? 0f : 1f;
-                    }
-
-                    _itemsDistanceScales[i] = p;
-                    _itemsAlpha[i] = p;
+                    _itemsDistanceScales[i] = localEased;
+                    _itemsAlpha[i] = Math.Clamp(localEased, 0f, 1f);
+                    _itemsAnimScales[i] = 0.7f + 0.3f * localEased;
                 }
             }
 
-            // fade
+            // fade (subtle scale + eased opacity)
             else if (type == RingAnimationType.Fade)
             {
                 _angleOffset = 0;
+                float itemScale = 0.85f + 0.15f * easedP;
 
                 for (int i = 0; i < count; i++)
                 {
                     _itemsDistanceScales[i] = 1f;
-                    _itemsAlpha[i] = (float)_animProgress;
+                    _itemsAlpha[i] = clampedAlpha;
+                    _itemsAnimScales[i] = itemScale;
                 }
             }
 

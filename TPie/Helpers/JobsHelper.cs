@@ -1,7 +1,9 @@
 ﻿using Lumina.Excel;
+using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 
 namespace TPie.Helpers
@@ -11,6 +13,7 @@ namespace TPie.Helpers
         #region Singleton
         private JobsHelper()
         {
+            BuildCategoryMasks();
             FindActions();
         }
 
@@ -41,6 +44,39 @@ namespace TPie.Helpers
         #endregion
 
         private List<LuminaAction> _playerActions = new List<LuminaAction>();
+        private readonly Dictionary<uint, ulong> _categoryJobMasks = new Dictionary<uint, ulong>();
+
+        private void BuildCategoryMasks()
+        {
+            ExcelSheet<ClassJobCategory>? sheet = Plugin.DataManager.GetExcelSheet<ClassJobCategory>();
+            if (sheet == null) return;
+
+            Type categoryType = typeof(ClassJobCategory);
+            List<(uint JobId, PropertyInfo Prop)> jobProps = new List<(uint, PropertyInfo)>();
+            foreach (KeyValuePair<uint, string> kv in JobNames)
+            {
+                if (kv.Key >= 64) continue;
+                PropertyInfo? prop = categoryType.GetProperty(kv.Value);
+                if (prop != null && prop.PropertyType == typeof(bool))
+                {
+                    jobProps.Add((kv.Key, prop));
+                }
+            }
+
+            foreach (ClassJobCategory row in sheet)
+            {
+                ulong mask = 0;
+                object boxed = row;
+                for (int i = 0; i < jobProps.Count; i++)
+                {
+                    if ((bool)jobProps[i].Prop.GetValue(boxed)!)
+                    {
+                        mask |= 1UL << (int)jobProps[i].JobId;
+                    }
+                }
+                _categoryJobMasks[row.RowId] = mask;
+            }
+        }
 
         private void FindActions()
         {
@@ -63,91 +99,8 @@ namespace TPie.Helpers
 
         public bool ClassJobCategoryContainsJob(uint key, uint jobId)
         {
-            switch (key)
-            {
-                case 1: return true;
-                case 2: return jobId == JobIDs.GLA;
-                case 3: return jobId == JobIDs.PGL;
-                case 4: return jobId == JobIDs.MRD;
-                case 5: return jobId == JobIDs.LNC;
-                case 6: return jobId == JobIDs.ARC;
-                case 7: return jobId == JobIDs.CNJ;
-                case 8: return jobId == JobIDs.THM;
-                case 9: return jobId == JobIDs.CRP;
-                case 10: return jobId == JobIDs.BSM;
-                case 11: return jobId == JobIDs.ARM;
-                case 12: return jobId == JobIDs.GSM;
-                case 13: return jobId == JobIDs.LTW;
-                case 14: return jobId == JobIDs.WVR;
-                case 15: return jobId == JobIDs.ALC;
-                case 16: return jobId == JobIDs.CUL;
-                case 17: return jobId == JobIDs.MIN;
-                case 18: return jobId == JobIDs.BOT;
-                case 19: return jobId == JobIDs.FSH;
-                case 20: return jobId == JobIDs.PLD;
-                case 21: return jobId == JobIDs.MNK;
-                case 22: return jobId == JobIDs.WAR;
-                case 23: return jobId == JobIDs.DRG;
-                case 24: return jobId == JobIDs.BRD;
-                case 25: return jobId == JobIDs.WHM;
-                case 26: return jobId == JobIDs.BLM;
-                case 27: return jobId == JobIDs.ACN;
-                case 28: return jobId == JobIDs.SMN;
-                case 29: return jobId == JobIDs.SCH;
-                case 38: return jobId == JobIDs.PLD;
-                case 41: return jobId == JobIDs.MNK;
-                case 42: return jobId == JobIDs.VPR;
-                case 43: return jobId == JobIDs.PCT;
-                case 44: return jobId == JobIDs.WAR;
-                case 47: return jobId == JobIDs.DRG;
-                case 50: return jobId == JobIDs.BRD;
-                case 53: return jobId == JobIDs.WHM;
-                case 55: return jobId == JobIDs.BLM;
-                case 59: return jobId == JobIDs.PLD || jobId == JobIDs.WAR || jobId == JobIDs.DRK || jobId == JobIDs.GNB;
-                case 61: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 63: return jobId == JobIDs.BLM || jobId == JobIDs.SMN || jobId == JobIDs.RDM || jobId == JobIDs.BLU;
-                case 64: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 66: return jobId == JobIDs.BRD || jobId == JobIDs.MCH || jobId == JobIDs.DNC;
-                case 68: return jobId == JobIDs.SCH || jobId == JobIDs.SMN;
-                case 69: return jobId == JobIDs.SMN;
-                case 73: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 89: return jobId == JobIDs.BLM || jobId == JobIDs.SMN || jobId == JobIDs.RDM || jobId == JobIDs.BLU;
-                case 91: return jobId == JobIDs.ROG;
-                case 92: return jobId == JobIDs.NIN;
-                case 93: return jobId == JobIDs.NIN;
-                case 94: return jobId == JobIDs.NIN;
-                case 95: return jobId == JobIDs.NIN;
-                case 96: return jobId == JobIDs.MCH;
-                case 98: return jobId == JobIDs.DRK;
-                case 99: return jobId == JobIDs.AST;
-                case 103: return jobId == JobIDs.NIN;
-                case 106: return jobId == JobIDs.BRD;
-                case 111: return jobId == JobIDs.SAM;
-                case 112: return jobId == JobIDs.RDM;
-                case 113: return jobId == JobIDs.PLD || jobId == JobIDs.WAR || jobId == JobIDs.DRK || jobId == JobIDs.GNB;
-                case 114: return jobId == JobIDs.MNK || jobId == JobIDs.DRG || jobId == JobIDs.NIN || jobId == JobIDs.SAM || jobId == JobIDs.RPR || jobId == JobIDs.VPR;
-                case 115: return jobId == JobIDs.BRD || jobId == JobIDs.MCH || jobId == JobIDs.DNC;
-                case 116: return jobId == JobIDs.BLM || jobId == JobIDs.SMN || jobId == JobIDs.RDM || jobId == JobIDs.BLU || jobId == JobIDs.PCT;
-                case 117: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 118: return jobId == JobIDs.MNK || jobId == JobIDs.DRG || jobId == JobIDs.NIN || jobId == JobIDs.SAM || jobId == JobIDs.RPR || jobId == JobIDs.VPR;
-                case 121: return jobId == JobIDs.PLD || jobId == JobIDs.WAR || jobId == JobIDs.DRK || jobId == JobIDs.GNB;
-                case 122: return jobId == JobIDs.MNK || jobId == JobIDs.DRG || jobId == JobIDs.NIN || jobId == JobIDs.SAM || jobId == JobIDs.VPR;
-                case 123: return jobId == JobIDs.BRD || jobId == JobIDs.MCH || jobId == JobIDs.DNC;
-                case 125: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 129: return jobId == JobIDs.BLU;
-                case 133: return jobId == JobIDs.WHM || jobId == JobIDs.SCH || jobId == JobIDs.AST || jobId == JobIDs.SGE;
-                case 134: return jobId == JobIDs.PLD || jobId == JobIDs.WAR || jobId == JobIDs.DRK || jobId == JobIDs.GNB;
-                case 139: return jobId == JobIDs.BRD || jobId == JobIDs.MCH || jobId == JobIDs.DNC;
-                case 147: return jobId == JobIDs.BLM || jobId == JobIDs.SMN || jobId == JobIDs.RDM || jobId == JobIDs.BLU || jobId == JobIDs.PCT;
-                case 148: return jobId == JobIDs.MNK || jobId == JobIDs.DRG || jobId == JobIDs.NIN || jobId == JobIDs.SAM || jobId == JobIDs.RPR || jobId == JobIDs.VPR;
-                case 149: return jobId == JobIDs.GNB;
-                case 150: return jobId == JobIDs.DNC;
-                case 160: return jobId == JobIDs.SCH;
-                case 180: return jobId == JobIDs.RPR;
-                case 181: return jobId == JobIDs.SGE;
-            }
-
-            return false;
+            if (jobId >= 64) return false;
+            return _categoryJobMasks.TryGetValue(key, out ulong mask) && (mask & (1UL << (int)jobId)) != 0;
         }
 
         public static Dictionary<JobRoles, List<uint>> JobsByRole = new Dictionary<JobRoles, List<uint>>()

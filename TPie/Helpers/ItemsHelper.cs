@@ -1,27 +1,69 @@
 ﻿using FFXIVClientStructs.FFXIV.Client.Game;
-using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Runtime.InteropServices;
 
 namespace TPie.Helpers
 {
+    internal readonly record struct ItemKey(uint ItemId, bool IsHq);
+
+    internal readonly struct UsableItemMeta
+    {
+        public readonly string Name;
+        public readonly uint ID;
+        public readonly uint IconID;
+        public readonly bool IsKey;
+
+        public UsableItemMeta(string name, uint id, uint iconId, bool isKey)
+        {
+            Name = name;
+            ID = id;
+            IconID = iconId;
+            IsKey = isKey;
+        }
+    }
+
     internal class ItemsHelper
     {
+        private static readonly InventoryType[] _inventoryTypes =
+        {
+            InventoryType.Inventory1,
+            InventoryType.Inventory2,
+            InventoryType.Inventory3,
+            InventoryType.Inventory4,
+            InventoryType.KeyItems
+        };
+
         #region Singleton
         private ItemsHelper()
         {
+            _usableItems = new Dictionary<uint, UsableItemMeta>();
             ExcelSheet<Item>? itemsSheet = Plugin.DataManager.GetExcelSheet<Item>();
-            List<Item> validItems = itemsSheet?.Where(item => item.ItemAction.RowId > 0).ToList() ?? new List<Item>();
-            _usableItems = validItems.ToDictionary(item => item.RowId);
+            if (itemsSheet != null)
+            {
+                foreach (Item item in itemsSheet)
+                {
+                    if (item.ItemAction.RowId > 0)
+                    {
+                        _usableItems[item.RowId] = new UsableItemMeta(item.Name.ToString(), item.RowId, item.Icon, false);
+                    }
+                }
+            }
 
+            _usableEventItems = new Dictionary<uint, UsableItemMeta>();
             ExcelSheet<EventItem>? eventItemsSheet = Plugin.DataManager.GetExcelSheet<EventItem>();
-            List<EventItem> validEventItems = eventItemsSheet?.Where(item => item.Action.RowId > 0).ToList() ?? new List<EventItem>();
-            _usableEventItems = validEventItems.ToDictionary(item => item.RowId);
+            if (eventItemsSheet != null)
+            {
+                foreach (EventItem item in eventItemsSheet)
+                {
+                    if (item.Action.RowId > 0)
+                    {
+                        _usableEventItems[item.RowId] = new UsableItemMeta(item.Name.ToString(), item.RowId, item.Icon, true);
+                    }
+                }
+            }
         }
 
         public static void Initialize() { Instance = new ItemsHelper(); }
@@ -50,62 +92,60 @@ namespace TPie.Helpers
         }
         #endregion
 
-        private Dictionary<uint, Item> _usableItems;
-        private Dictionary<uint, EventItem> _usableEventItems;
+        private readonly Dictionary<uint, UsableItemMeta> _usableItems;
+        private readonly Dictionary<uint, UsableItemMeta> _usableEventItems;
 
-        private Dictionary<string, UsableItem> UsableItems = new Dictionary<string, UsableItem>();
+        private readonly Dictionary<ItemKey, UsableItem> _inventoryItems = new Dictionary<ItemKey, UsableItem>(64);
+        private long _lastScanTickMs = -1;
+
+        public void EnsureFresh(long maxAgeMs = 250)
+        {
+            long now = Environment.TickCount64;
+            if (_lastScanTickMs >= 0 && (now - _lastScanTickMs) < maxAgeMs)
+            {
+                return;
+            }
+
+            CalculateUsableItems();
+        }
 
         public unsafe void CalculateUsableItems()
         {
-            InventoryManager* manager = InventoryManager.Instance();
-            InventoryType[] inventoryTypes = new InventoryType[]
-            {
-                InventoryType.Inventory1,
-                InventoryType.Inventory2,
-                InventoryType.Inventory3,
-                InventoryType.Inventory4,
-                InventoryType.KeyItems
-            };
+            _lastScanTickMs = Environment.TickCount64;
 
-            UsableItems.Clear();
+            InventoryManager* manager = InventoryManager.Instance();
+            if (manager == null) return;
+
+            _inventoryItems.Clear();
 
             try
             {
-                foreach (InventoryType inventoryType in inventoryTypes)
+                for (int t = 0; t < _inventoryTypes.Length; t++)
                 {
-                    InventoryContainer* container = manager->GetInventoryContainer(inventoryType);
+                    InventoryContainer* container = manager->GetInventoryContainer(_inventoryTypes[t]);
                     if (container == null) continue;
 
                     for (int i = 0; i < container->Size; i++)
                     {
-                        try
+                        InventoryItem* item = container->GetInventorySlot(i);
+                        if (item == null || item->Quantity == 0) continue;
+
+                        uint itemId = item->ItemId;
+                        bool hq = (item->Flags & InventoryItem.ItemFlags.HighQuality) != 0;
+                        ItemKey key = new ItemKey(itemId, hq);
+
+                        if (_inventoryItems.TryGetValue(key, out UsableItem? usableItem))
                         {
-                            InventoryItem* item = container->GetInventorySlot(i);
-                            if (item == null) continue;
-
-                            if (item->Quantity == 0) continue;
-
-                            bool hq = (item->Flags & InventoryItem.ItemFlags.HighQuality) != 0;
-                            string hqString = hq ? "_1" : "_0";
-                            string key = $"{item->ItemId}{hqString}";
-
-                            if (UsableItems.TryGetValue(key, out UsableItem? usableItem) && usableItem != null)
-                            {
-                                usableItem.Count += (uint)item->Quantity;
-                            }
-                            else
-                            {
-                                if (_usableItems.TryGetValue(item->ItemId, out Item itemData))
-                                {
-                                    UsableItems.Add(key, new UsableItem(itemData, hq, (uint)item->Quantity));
-                                }
-                                else if (_usableEventItems.TryGetValue(item->ItemId, out EventItem eventItemData) )
-                                {
-                                    UsableItems.Add(key, new UsableItem(eventItemData, hq, (uint)item->Quantity));
-                                }
-                            }
+                            usableItem.Count += (uint)item->Quantity;
                         }
-                        catch { }
+                        else if (_usableItems.TryGetValue(itemId, out UsableItemMeta itemMeta))
+                        {
+                            _inventoryItems.Add(key, new UsableItem(itemMeta, hq, (uint)item->Quantity));
+                        }
+                        else if (_usableEventItems.TryGetValue(itemId, out UsableItemMeta eventItemMeta))
+                        {
+                            _inventoryItems.Add(key, new UsableItem(eventItemMeta, hq, (uint)item->Quantity));
+                        }
                     }
                 }
             }
@@ -114,10 +154,7 @@ namespace TPie.Helpers
 
         public UsableItem? GetUsableItem(uint itemId, bool hq)
         {
-            string hqString = hq ? "_1" : "_0";
-            string key = $"{itemId}{hqString}";
-
-            if (UsableItems.TryGetValue(key, out UsableItem? value))
+            if (_inventoryItems.TryGetValue(new ItemKey(itemId, hq), out UsableItem? value))
             {
                 return value;
             }
@@ -127,7 +164,8 @@ namespace TPie.Helpers
 
         public List<UsableItem> GetUsableItems()
         {
-            return UsableItems.Values.ToList();
+            EnsureFresh();
+            return new List<UsableItem>(_inventoryItems.Values);
         }
 
         public unsafe void Use(uint itemId)
@@ -145,24 +183,14 @@ namespace TPie.Helpers
         public uint Count;
         public readonly bool IsKey;
 
-        public UsableItem(Item item, bool hq, uint count)
+        internal UsableItem(UsableItemMeta meta, bool hq, uint count)
         {
-            Name = item.Name.ToString();
-            ID = item.RowId;
+            Name = meta.Name;
+            ID = meta.ID;
             IsHQ = hq;
-            IconID = item.Icon;
+            IconID = meta.IconID;
             Count = count;
-            IsKey = false;
-        }
-
-        public UsableItem(EventItem item, bool hq, uint count)
-        {
-            Name = item.Name.ToString();
-            ID = item.RowId;
-            IsHQ = hq;
-            IconID = item.Icon;
-            Count = count;
-            IsKey = true;
+            IsKey = meta.IsKey;
         }
 
         public override string ToString()

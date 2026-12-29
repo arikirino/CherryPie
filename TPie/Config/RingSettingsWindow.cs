@@ -78,6 +78,7 @@ namespace TPie.Config
                 {
                     Ring.Color = new Vector4(color.X, color.Y, color.Z, 1);
                 }
+                ImGui.PopItemWidth();
 
                 if (ImGui.Button(Ring.KeyBind.Description(), new Vector2(308 * _scale, 24)))
                 {
@@ -93,9 +94,11 @@ namespace TPie.Config
 
                 ImGui.SameLine();
                 ImGui.DragFloat("Rotation ##Ring_Info_Rotation", ref Ring.Rotation, .5f, -359, 359);
+                ImGui.PopItemWidth();
 
                 ImGui.PushItemWidth(310 * _scale);
                 ImGui.DragFloat2("Items Size ##Ring_Info_ItemSize", ref Ring.ItemSize, 1, 10, 500);
+                ImGui.PopItemWidth();
 
                 ImGui.Checkbox("Line", ref Ring.DrawLine);
 
@@ -138,7 +141,7 @@ namespace TPie.Config
                 {
                     RingElement item = Ring.Items[i];
 
-                    ImGui.PushID(i.ToString());
+                    ImGui.PushID(i);
                     ImGui.TableNextRow(ImGuiTableRowFlags.None, 28);
 
                     // type
@@ -188,6 +191,8 @@ namespace TPie.Config
                             }
                         }
                     }
+
+                    ImGui.PopID();
                 }
 
                 ImGui.EndTable();
@@ -376,19 +381,6 @@ namespace TPie.Config
             _selectedIndex = -1;
 
             Settings.Save(Plugin.Settings);
-        }
-
-        private static string UserFriendlyString(string str, string? remove)
-        {
-            string? s = remove != null ? str.Replace(remove, "") : str;
-
-            Regex? regex = new(@"
-                    (?<=[A-Z])(?=[A-Z][a-z]) |
-                    (?<=[^A-Z])(?=[A-Z]) |
-                    (?<=[A-Za-z])(?=[^A-Za-z])",
-                RegexOptions.IgnorePatternWhitespace);
-
-            return regex.Replace(s, " ");
         }
     }
 }

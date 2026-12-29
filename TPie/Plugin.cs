@@ -40,7 +40,7 @@ namespace TPie
         public static ITextureSubstitutionProvider TextureSubstitutionProvider { get; private set; } = null!;
 
         public static string AssemblyLocation { get; private set; } = "";
-        public string Name => "TPie";
+        public string Name => "Cherry Pie";
 
         public static string Version { get; private set; } = "";
 
@@ -106,19 +106,28 @@ namespace TPie
                 AssemblyLocation = Assembly.GetExecutingAssembly().Location;
             }
 
-            Version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.15.0.0";
+            Version = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "1.0.0.0";
 
             Framework.Update += Update;
             UiBuilder.Draw += Draw;
             UiBuilder.OpenConfigUi += OpenConfigUi;
 
             CommandManager.AddHandler(
-                "/tpie",
+                "/cherrypie",
                 new CommandInfo(PluginCommand)
                 {
-                    HelpMessage = "Opens the TPie configuration window.",
+                    HelpMessage = "Opens the Cherry Pie configuration window.",
 
                     ShowInHelp = true
+                }
+            );
+            CommandManager.AddHandler(
+                "/cpie",
+                new CommandInfo(PluginCommand)
+                {
+                    HelpMessage = "Opens the Cherry Pie configuration window.",
+
+                    ShowInHelp = false
                 }
             );
 
@@ -166,7 +175,7 @@ namespace TPie
 
         private void CreateWindows()
         {
-            _settingsWindow = new SettingsWindow("TPie Settings");
+            _settingsWindow = new SettingsWindow("Cherry Pie Settings");
             _ringSettingsWindow = new RingSettingsWindow("Ring Settings");
             _actionElementWindow = new ActionElementWindow("Edit Action");
             _itemElementWindow = new ItemElementWindow("Edit Item");
@@ -178,7 +187,7 @@ namespace TPie
             _iconBrowserWindow = new IconBrowserWindow("Icon Picker");
             _keyBindWindow = new KeyBindWindow("Edit Keybind");
 
-            _windowSystem = new WindowSystem("TPie_Windows");
+            _windowSystem = new WindowSystem("CherryPie_Windows");
             _windowSystem.AddWindow(_settingsWindow);
             _windowSystem.AddWindow(_ringSettingsWindow);
             _windowSystem.AddWindow(_actionElementWindow);
@@ -291,8 +300,6 @@ namespace TPie
             if (Settings == null || ObjectTable.LocalPlayer == null) return;
 
             KeyboardHelper.Instance?.Update();
-            ItemsHelper.Instance?.CalculateUsableItems();
-
             RingsManager?.Update();
         }
 
@@ -327,7 +334,8 @@ namespace TPie
 
             _windowSystem.RemoveAllWindows();
 
-            CommandManager.RemoveHandler("/tpie");
+            CommandManager.RemoveHandler("/cherrypie");
+            CommandManager.RemoveHandler("/cpie");
 
             Framework.Update -= Update;
             UiBuilder.Draw -= Draw;

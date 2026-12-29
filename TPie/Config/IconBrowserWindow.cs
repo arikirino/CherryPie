@@ -3,13 +3,12 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using DelvUI.Helpers;
 using Dalamud.Bindings.ImGui;
-using Lumina.Data.Files;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using Action = Lumina.Excel.Sheets.Action;
 
 namespace TPie.Config
@@ -22,9 +21,9 @@ namespace TPie.Config
 
         private int _searchTypeIndex = 0;
         private string _searchTerm = "";
-        private HashSet<uint> _searchResults = new HashSet<uint>();
+        private List<uint> _searchResults = new List<uint>();
 
-        private BrowsableIcons _browsableIcons = new BrowsableIcons();
+        private BrowsableIcons? _browsableIcons;
 
         public uint? _selectedId = null;
         public Action<uint>? OnSelect = null;
@@ -39,6 +38,11 @@ namespace TPie.Config
             PositionCondition = ImGuiCond.Appearing;
         }
 
+        public override void OnOpen()
+        {
+            _browsableIcons ??= new BrowsableIcons();
+        }
+
         public override void OnClose()
         {
         }
@@ -50,14 +54,12 @@ namespace TPie.Config
                 return;
             }
 
-            // General
             if (ImGui.BeginTabItem("Browse ##TPie_Icon_Browse_Tab"))
             {
                 DrawBrowseTab();
                 ImGui.EndTabItem();
             }
 
-            // Rings
             if (ImGui.BeginTabItem("Search ##TPie_Icon_Search_Tab"))
             {
                 DrawSearchTab();
@@ -71,115 +73,132 @@ namespace TPie.Config
         {
             if (ImGui.Combo("Type", ref _searchTypeIndex, _searchTypes, _searchTypes.Length))
             {
-                if (_searchTerm.Length <= 2)
-                {
-                    _searchResults.Clear();
-                    return;
-                }
-
-                _searchResults = new HashSet<uint>(SearchIcons());
+                UpdateSearch();
             }
 
             if (ImGui.InputText("Search", ref _searchTerm, 64))
             {
-                if (_searchTerm.Length <= 2)
-                {
-                    _searchResults.Clear();
-                    return;
-                }
-
-                _searchResults = new HashSet<uint>(SearchIcons());
+                UpdateSearch();
             }
 
-            ImGui.BeginChild($"##IconSearch");
+            ImGui.BeginChild("##IconSearch");
             DrawIconGrid(_searchResults);
             ImGui.EndChild();
         }
 
-        private List<uint> SearchIcons()
+        private void UpdateSearch()
         {
-            List<uint> result = new List<uint>();
+            _searchResults.Clear();
+            if (_searchTerm.Length <= 2) return;
+
+            SearchIcons(_searchResults);
+        }
+
+        private void SearchIcons(List<uint> result)
+        {
+            HashSet<uint> seen = new HashSet<uint>();
+            string term = _searchTerm;
 
             switch (_searchTypeIndex)
             {
                 case 0:
                     {
                         ExcelSheet<Action>? sheet = Plugin.DataManager.GetExcelSheet<Action>();
-                        if (sheet == null) return result;
+                        if (sheet == null) return;
 
-                        result = sheet
-                            .Where(row => row.Name.ToString().ToUpper().Contains(_searchTerm.ToUpper()))
-                            .Select(row => (uint)row.Icon)
-                            .ToList();
+                        foreach (Action row in sheet)
+                        {
+                            if (row.Icon > 0 && row.Name.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) && seen.Add(row.Icon))
+                            {
+                                result.Add(row.Icon);
+                            }
+                        }
                         break;
                     }
 
                 case 1:
                     {
                         ExcelSheet<Item>? sheet = Plugin.DataManager.GetExcelSheet<Item>();
-                        if (sheet == null) return result;
+                        if (sheet == null) return;
 
-                        result = sheet
-                            .Where(row => row.Name.ToString().ToUpper().Contains(_searchTerm.ToUpper()))
-                            .Select(row => (uint)row.Icon)
-                            .ToList();
+                        foreach (Item row in sheet)
+                        {
+                            if (row.Icon > 0 && row.Name.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) && seen.Add(row.Icon))
+                            {
+                                result.Add(row.Icon);
+                            }
+                        }
                         break;
                     }
 
                 case 2:
                     {
                         ExcelSheet<EventItem>? sheet = Plugin.DataManager.GetExcelSheet<EventItem>();
-                        if (sheet == null) return result;
+                        if (sheet == null) return;
 
-                        result = sheet
-                            .Where(row => row.Name.ToString().ToUpper().Contains(_searchTerm.ToUpper()))
-                            .Select(row => (uint)row.Icon)
-                            .ToList();
+                        foreach (EventItem row in sheet)
+                        {
+                            if (row.Icon > 0 && row.Name.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) && seen.Add(row.Icon))
+                            {
+                                result.Add(row.Icon);
+                            }
+                        }
                         break;
                     }
 
                 case 3:
                     {
                         ExcelSheet<Mount>? sheet = Plugin.DataManager.GetExcelSheet<Mount>();
-                        if (sheet == null) return result;
+                        if (sheet == null) return;
 
-                        result = sheet
-                            .Where(row => row.Singular.ToString().ToUpper().Contains(_searchTerm.ToUpper()))
-                            .Select(row => (uint)row.Icon)
-                            .ToList();
+                        foreach (Mount row in sheet)
+                        {
+                            if (row.Icon > 0 && row.Singular.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) && seen.Add(row.Icon))
+                            {
+                                result.Add(row.Icon);
+                            }
+                        }
                         break;
                     }
 
                 case 4:
                     {
                         ExcelSheet<Companion>? sheet = Plugin.DataManager.GetExcelSheet<Companion>();
-                        if (sheet == null) return result;
+                        if (sheet == null) return;
 
-                        result = sheet
-                            .Where(row => row.Singular.ToString().ToUpper().Contains(_searchTerm.ToUpper()))
-                            .Select(row => (uint)row.Icon)
-                            .ToList();
+                        foreach (Companion row in sheet)
+                        {
+                            if (row.Icon > 0 && row.Singular.ToString().Contains(term, StringComparison.OrdinalIgnoreCase) && seen.Add(row.Icon))
+                            {
+                                result.Add(row.Icon);
+                            }
+                        }
                         break;
                     }
             }
-
-            return result;
         }
 
         private unsafe void DrawBrowseTab()
         {
-            ImGui.BeginChild($"##IconBrowser");
-            DrawIconGrid(_browsableIcons.IDs);
+            ImGui.BeginChild("##IconBrowser");
+            if (_browsableIcons == null || !_browsableIcons.IsReady)
+            {
+                ImGui.TextUnformatted("Loading icons...");
+            }
+            else
+            {
+                DrawIconGrid(_browsableIcons.IDs);
+            }
             ImGui.EndChild();
         }
 
-        private unsafe void DrawIconGrid(IEnumerable<uint> icons)
+        private unsafe void DrawIconGrid(IReadOnlyList<uint> icons)
         {
-            int count = icons.Count();
-            int index = 0;
+            int count = icons.Count;
+            if (count == 0) return;
 
             ImGuiListClipperPtr clipper = new ImGuiListClipperPtr(ImGuiNative.ImGuiListClipper());
-            clipper.Begin(count / _columns + 1, (IconSize.Y * _scale) + ImGui.GetStyle().ItemSpacing.Y);
+            clipper.Begin((count + _columns - 1) / _columns, (IconSize.Y * _scale) + ImGui.GetStyle().ItemSpacing.Y);
 
             while (clipper.Step())
             {
@@ -192,8 +211,7 @@ namespace TPie.Config
 
                     for (int i = start; i < end; i++)
                     {
-                        if (i >= count) break;
-                        uint iconId = icons.ElementAt(i);
+                        uint iconId = icons[i];
 
                         ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(iconId) ?? TexturesHelper.GetTextureFromIconId(61502);
                         if (texture != null)
@@ -230,8 +248,6 @@ namespace TPie.Config
                                 OnSelect?.Invoke(iconId);
                             }
                         }
-
-                        index++;
                     }
                 }
             }
@@ -239,7 +255,7 @@ namespace TPie.Config
             clipper.Destroy();
         }
 
-        private static string[] _searchTypes =
+        private static readonly string[] _searchTypes =
         {
             "Action",
             "Item",
@@ -251,7 +267,7 @@ namespace TPie.Config
 
     internal class BrowsableIcons
     {
-        private static Range[] _ranges = {
+        private static readonly Range[] _ranges = {
             new Range(66000, 66399), // macro
             new Range(62000, 62599), // job
             new Range(62801, 62899), // gear set
@@ -266,7 +282,7 @@ namespace TPie.Config
             new Range(91000, 94999), // symbols
         };
 
-        private static List<uint> _excluded = new List<uint>()
+        private static readonly HashSet<uint> _excluded = new HashSet<uint>()
         {
             66000, 66020, 66040, 66060, 66080, 66100, 66120, 66140, 66160, 66180, 66300,
             62000, 62100, 62200, 62250, 62275, 62300, 62400, 62500, 62520, 62580, 61200,
@@ -274,27 +290,36 @@ namespace TPie.Config
             61350, 61370, 61377, 61390, 100, 64100, 64150, 64160,
         };
 
-        public List<uint> IDs = new List<uint>();
+        public List<uint> IDs { get; private set; } = new List<uint>();
+        public volatile bool IsReady;
 
         public BrowsableIcons()
         {
-            foreach (Range range in _ranges)
+            Task.Run(() =>
             {
-                for (int i = range.Start.Value; i <= range.End.Value; i++)
+                List<uint> ids = new List<uint>(2048);
+                foreach (Range range in _ranges)
                 {
-                    if (!IsIDValid(i) || _excluded.Contains((uint)i)) continue;
+                    for (int i = range.Start.Value; i <= range.End.Value; i++)
+                    {
+                        uint id = (uint)i;
+                        if (_excluded.Contains(id) || !IsIDValid(i)) continue;
 
-                    IDs.Add((uint)i);
+                        ids.Add(id);
+                    }
                 }
-            }
+
+                IDs = ids;
+                IsReady = true;
+            });
         }
 
-        private bool IsIDValid(int id)
+        private static bool IsIDValid(int id)
         {
             try
             {
-                var path = $"ui/icon/{id / 1000 * 1000:000000}/{id:000000}_hr1.tex";
-                return Plugin.DataManager.GetFile<TexFile>(path) != null;
+                string path = $"ui/icon/{id / 1000 * 1000:000000}/{id:000000}_hr1.tex";
+                return Plugin.DataManager.FileExists(path);
             }
             catch
             {

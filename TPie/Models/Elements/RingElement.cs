@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using TPie.Helpers;
@@ -50,17 +51,24 @@ namespace TPie.Models.Elements
 
         public abstract string Description();
 
+        private static readonly Regex _camelCaseRegex = new(
+            @"(?<=[A-Z])(?=[A-Z][a-z]) | (?<=[^A-Z])(?=[A-Z]) | (?<=[A-Za-z])(?=[^A-Za-z])",
+            RegexOptions.IgnorePatternWhitespace | RegexOptions.Compiled);
+
+        private static readonly Dictionary<Type, string> _friendlyNameCache = new();
+
         public string UserFriendlyName()
         {
-            string str = GetType().Name.Replace("Element", "");
+            Type type = GetType();
+            if (_friendlyNameCache.TryGetValue(type, out string? cached))
+            {
+                return cached;
+            }
 
-            Regex? regex = new(@"
-                    (?<=[A-Z])(?=[A-Z][a-z]) |
-                    (?<=[^A-Z])(?=[A-Z]) |
-                    (?<=[A-Za-z])(?=[^A-Za-z])",
-                RegexOptions.IgnorePatternWhitespace);
-
-            return regex.Replace(str, " ");
+            string str = type.Name.Replace("Element", "");
+            string result = _camelCaseRegex.Replace(str, " ");
+            _friendlyNameCache[type] = result;
+            return result;
         }
 
         public virtual bool isHQ() => false;

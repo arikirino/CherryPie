@@ -65,7 +65,7 @@ namespace TPie.Models.Elements
             // count
             if (Plugin.Settings.ShowRemainingItemCount && item.Count > 1)
             {
-                DrawHelper.DrawOutlinedText($"{item.Count}", position + size / 2 - new Vector2(2 * scale), true, scale, drawList);
+                DrawHelper.DrawOutlinedText(DrawHelper.GetCachedIntString((int)item.Count), position + size / 2 - new Vector2(2 * scale), true, scale, drawList);
             }
 
             // cooldown

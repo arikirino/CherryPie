@@ -21,6 +21,7 @@ namespace TPie.Config
 
         private string[] _fontSizes;
         private string[] _animationNames;
+        private string[] _easingNames;
 
         private Vector2 _windowPos = Vector2.Zero;
         private Vector2 RingWindowPos => _windowPos + new Vector2(410 * _scale, 0);
@@ -33,7 +34,7 @@ namespace TPie.Config
         public SettingsWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(400, 470);
+            Size = new Vector2(400, 520);
 
             _fontSizes = new string[40 - 13];
             for (int i = 14; i <= 40; i++)
@@ -43,7 +44,12 @@ namespace TPie.Config
 
             _animationNames = new string[]
             {
-                "None", "Spiral", "Sequential", "Fade"
+                "None", "Spiral", "Sequential", "Fade", "Pop", "Bloom"
+            };
+
+            _easingNames = new string[]
+            {
+                "Cubic Out", "Quint Out", "Expo Out", "Back Out", "Elastic Out", "Linear"
             };
         }
 
@@ -81,18 +87,6 @@ namespace TPie.Config
                 DrawRingsTab();
                 ImGui.EndTabItem();
             }
-
-            // donate button
-            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(255f / 255f, 94f / 255f, 91f / 255f, 1f));
-            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(255f / 255f, 94f / 255f, 91f / 255f, .85f));
-
-            ImGui.SetCursorPos(new Vector2(280 * _scale, 26 * _scale));
-            if (ImGui.Button("Support on Ko-fi", new Vector2(104 * _scale, 24 * _scale)))
-            {
-                OpenUrl("https://ko-fi.com/Tischel");
-            }
-
-            ImGui.PopStyleColor(2);
 
             ImGui.EndTabBar();
         }
@@ -147,6 +141,7 @@ namespace TPie.Config
                     ImGui.SameLine();
                     ImGui.PushItemWidth(140 * _scale);
                     ImGui.DragFloat2("##Position", ref Settings.CenterPositionOffset, 0.5f, -4000, 4000);
+                    ImGui.PopItemWidth();
                     DrawHelper.SetTooltip("(0,0) is the center of the screen");
 
                     ImGui.SameLine();
@@ -162,7 +157,7 @@ namespace TPie.Config
             ImGui.BeginChild("##Font", new Vector2(384 * _scale, 40 * _scale), true);
             {
                 ImGui.Checkbox("Use Custom Font", ref Settings.UseCustomFont);
-                DrawHelper.SetTooltip("Enable to use the Expressway font that comes with TPie.\nDisable to use the system font.");
+                DrawHelper.SetTooltip("Enable to use the Expressway font that comes with Cherry Pie.\nDisable to use the system font.");
 
                 if (Settings.UseCustomFont)
                 {
@@ -177,6 +172,7 @@ namespace TPie.Config
                         Settings.FontSize = fontIndex + 14;
                         FontsHelper.LoadFont();
                     }
+                    ImGui.PopItemWidth();
                 }
             }
             ImGui.EndChild();
@@ -187,14 +183,14 @@ namespace TPie.Config
             ImGui.BeginChild("##Keybinds", new Vector2(384 * _scale, 64 * _scale), true);
             {
                 ImGui.Checkbox("Keybind Passthrough", ref Settings.KeybindPassthrough);
-                DrawHelper.SetTooltip("When enabled, TPie wont prevent the game from receiving a key press asssigned for a ring.");
+                DrawHelper.SetTooltip("When enabled, Cherry Pie won't prevent the game from receiving a key press assigned for a ring.");
 
                 ImGui.SameLine();
                 ImGui.Checkbox("Enable Quick Settings", ref Settings.EnableQuickSettings);
                 DrawHelper.SetTooltip("When enabled, double right-clicking when a ring is opened will open the settings for that ring.");
 
-                ImGui.Checkbox("Enable Escape key to close rings", ref Settings.EnableQuickSettings);
-                DrawHelper.SetTooltip("When enabled, pressing the Escape key while a ring with a toggable keybind is opened will immediately close it.");
+                ImGui.Checkbox("Enable Escape key to close rings", ref Settings.EnableEscapeKeybind);
+                DrawHelper.SetTooltip("When enabled, pressing the Escape key while a ring with a toggleable keybind is opened will immediately close it.");
             }
             ImGui.EndChild();
 
@@ -218,22 +214,35 @@ namespace TPie.Config
             // animation
             ImGui.Spacing();
             ImGui.Text("Animation");
-            ImGui.BeginChild("##Animation", new Vector2(384 * _scale, 40 * _scale), true);
+            ImGui.BeginChild("##Animation", new Vector2(384 * _scale, 68 * _scale), true);
             {
-                ImGui.PushItemWidth(100 * _scale);
+                ImGui.PushItemWidth(110 * _scale);
                 int animIndex = (int)Settings.AnimationType;
-                if (ImGui.Combo("##AnimationType", ref animIndex, _animationNames, _animationNames.Length))
+                if (ImGui.Combo("Style##AnimationType", ref animIndex, _animationNames, _animationNames.Length))
                 {
                     Settings.AnimationType = (RingAnimationType)animIndex;
                 }
+                ImGui.PopItemWidth();
 
                 ImGui.SameLine();
-                ImGui.Text("\t");
+                ImGui.PushItemWidth(110 * _scale);
+                int easingIndex = (int)Settings.AnimationEasing;
+                if (ImGui.Combo("Easing##AnimationEasing", ref easingIndex, _easingNames, _easingNames.Length))
+                {
+                    Settings.AnimationEasing = (RingEasingType)easingIndex;
+                }
+                ImGui.PopItemWidth();
 
-                ImGui.PushItemWidth(80);
+                ImGui.PushItemWidth(110 * _scale);
+                ImGui.DragFloat("Duration", ref Settings.AnimationDuration, 0.01f, 0f, 1.5f, "%.2fs");
+                ImGui.PopItemWidth();
+                DrawHelper.SetTooltip("Animation duration in seconds");
+
                 ImGui.SameLine();
-                ImGui.DragFloat("Duration", ref Settings.AnimationDuration, 0.1f, 0, 5);
-                DrawHelper.SetTooltip("In seconds");
+                ImGui.PushItemWidth(110 * _scale);
+                ImGui.DragFloat("Hover Scale", ref Settings.HoverScale, 0.02f, 1f, 2f, "%.2fx");
+                ImGui.PopItemWidth();
+                DrawHelper.SetTooltip("Scale multiplier for the hovered icon");
             }
             ImGui.EndChild();
         }
@@ -352,7 +361,7 @@ namespace TPie.Config
                 {
                     Ring ring = Rings[i];
 
-                    ImGui.PushID(i.ToString());
+                    ImGui.PushID(i);
                     ImGui.TableNextRow(ImGuiTableRowFlags.None, 28);
 
                     // color
@@ -460,6 +469,8 @@ namespace TPie.Config
                         ImGui.PopFont();
                         DrawHelper.SetTooltip("Move down");
                     }
+
+                    ImGui.PopID();
                 }
 
                 ImGui.EndTable();

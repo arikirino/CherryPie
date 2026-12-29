@@ -9,10 +9,11 @@
 
 	<!-- Assembly Configuration -->
 	<PropertyGroup>
-		<AssemblyName>TPie</AssemblyName>
-		<AssemblyVersion>1.15.0.0</AssemblyVersion>
-		<FileVersion>1.15.0.0</FileVersion>
-		<InformationalVersion>1.15.0.0</InformationalVersion>
+		<AssemblyName>CherryPie</AssemblyName>
+		<PluginName>CherryPie</PluginName>
+		<AssemblyVersion>1.0.0.0</AssemblyVersion>
+		<FileVersion>1.0.0.0</FileVersion>
+		<InformationalVersion>1.0.0.0</InformationalVersion>
 	</PropertyGroup>
 
 	<!-- Build Configuration -->
@@ -50,7 +51,7 @@
 
 	<!-- Included Content -->
 	<ItemGroup>
-		<Content Include="$(ProjectDir)TPie.json" CopyToOutputDirectory="Always" />
+		<Content Include="$(ProjectDir)CherryPie.json" CopyToOutputDirectory="Always" />
 		<Content Include="$(ProjectDir)Media\**" CopyToOutputDirectory="PreserveNewest" />
 		<!-- <Content Include="$(ProjectDir)Media\icon.png" Link="images/icon.png" CopyToOutputDirectory="PreserveNewest" Visible="false" /> -->
 	</ItemGroup>

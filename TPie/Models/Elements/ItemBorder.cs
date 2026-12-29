@@ -26,6 +26,8 @@ namespace TPie.Models.Elements
             ImGui.ColorEdit3("Border Color ##ItemBorder", ref Color);
             ImGui.DragInt("Border Thickness ##ItemBorder", ref Thickness, 0.1f, 0, 10);
             ImGui.DragInt("Border Radius ##ItemBorder", ref Radius, 0.1f, 0, 500);
+
+            ImGui.PopItemWidth();
         }
 
         public ItemBorder Clone()

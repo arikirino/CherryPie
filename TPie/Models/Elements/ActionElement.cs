@@ -46,11 +46,15 @@ namespace TPie.Models.Elements
 
         public ActionElement() : this(0) { }
 
-        public override void ExecuteAction()
+        public override unsafe void ExecuteAction()
         {
-            if (Data.HasValue)
+            if (_actionId == 0) return;
+
+            ActionManager* am = ActionManager.Instance();
+            if (am != null)
             {
-                Chat.ExecuteCommand($"/ac \"{Data.Value.Name}\"");
+                uint adjustedId = am->GetAdjustedActionId(_actionId);
+                am->UseAction(ActionType.Action, adjustedId);
             }
         }
 
@@ -58,20 +62,10 @@ namespace TPie.Models.Elements
         {
             if (_actionId == 0 || !Data.HasValue) return false;
 
-            uint jobId = Plugin.ObjectTable.LocalPlayer?.ClassJob.Value.RowId ?? 0;
-            if (jobId <= 0) return false;
+            uint jobId = Plugin.ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0;
+            if (jobId == 0) return false;
 
-            ClassJobCategory? classJobCategory = Data.Value.ClassJobCategory.Value;
-            if (!classJobCategory.HasValue) return false;
-
-            PropertyInfo? property = classJobCategory.Value.GetType().GetProperty(JobsHelper.JobNames[jobId]);
-            bool? value = (bool?)property?.GetValue(classJobCategory.Value);
-            if (value.HasValue)
-            {
-                return value.Value;
-            }
-
-            return classJobCategory.Value.Name == "All Classes" || classJobCategory.Value.Name.ToString().Contains(JobsHelper.JobNames[jobId]);
+            return JobsHelper.Instance.ClassJobCategoryContainsJob(Data.Value.ClassJobCategory.RowId, jobId);
         }
 
         public override string InvalidReason()
@@ -92,17 +86,17 @@ namespace TPie.Models.Elements
 
             if (Plugin.Settings.ShowCooldowns)
             {
-                DrawHelper.DrawCooldown(ActionType.Action, ActionID, position, size, scale, drawList);
+                CooldownInfo info = CooldownHelper.GetCooldownInfo(ActionType.Action, ActionID);
+                DrawHelper.DrawCooldown(ActionType.Action, in info, position, size, scale, drawList);
 
-                if (CooldownHelper.GetMaxCharges(ActionID) > 1)
+                if (info.MaxCharges > 1)
                 {
-                    int charges = CooldownHelper.GetCharges(ActionID);
-                    string text = $"{charges}";
+                    string text = DrawHelper.GetCachedIntString(info.Charges);
                     Vector2 textPos = position + (size / 2f) - new Vector2(4 * scale, 6 * scale);
 
                     uint redColor = 0xFF0149C6;
-                    uint fillColor = charges == 0 ? redColor : 0xFFFFFFFF;
-                    uint outlineColor = charges == 0 ? 0xFFFFFFFF : redColor;
+                    uint fillColor = info.Charges == 0 ? redColor : 0xFFFFFFFF;
+                    uint outlineColor = info.Charges == 0 ? 0xFFFFFFFF : redColor;
                     DrawHelper.DrawOutlinedText(text, textPos, true, scale, fillColor, outlineColor, drawList);
                 }
             }

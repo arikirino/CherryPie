@@ -11,6 +11,23 @@ namespace TPie.Helpers
 {
     internal static class DrawHelper
     {
+        private static readonly string[] _intStrings = BuildIntStrings(1000);
+
+        private static string[] BuildIntStrings(int count)
+        {
+            string[] arr = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                arr[i] = i.ToString();
+            }
+            return arr;
+        }
+
+        public static string GetCachedIntString(int value)
+        {
+            return (uint)value < (uint)_intStrings.Length ? _intStrings[value] : value.ToString();
+        }
+
         public static void DrawIcon(uint iconId, bool hq, Vector2 position, Vector2 size, float alpha, ImDrawListPtr drawList)
         {
             ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(iconId, hq);
@@ -60,30 +77,28 @@ namespace TPie.Helpers
 
         public static void DrawCooldown(ActionType type, uint id, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList)
         {
-            // arc
-            float elapsed = CooldownHelper.GetRecastTimeElapsed(type, id);
-            float total = CooldownHelper.GetRecastTime(type, id);
-            float completion = 1 - (elapsed / total);
+            DrawCooldown(type, CooldownHelper.GetCooldownInfo(type, id), position, size, scale, drawList);
+        }
+
+        public static void DrawCooldown(ActionType type, in CooldownInfo info, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList)
+        {
+            if (!info.IsOnCooldown) return;
+
+            float completion = 1f - (info.Elapsed / info.Total);
             float endAngle = (float)Math.PI * 2f * -completion;
-            float offset = (float)Math.PI / 2;
+            float offset = (float)Math.PI / 2f;
 
-            uint color = 0xCC000000;
+            uint color = (type == ActionType.Action && info.MaxCharges > 1 && info.Charges > 0)
+                ? 0x66000000u
+                : 0xCC000000u;
 
-            if (type == ActionType.Action && CooldownHelper.GetMaxCharges(id) > 1 && CooldownHelper.GetCharges(id) > 0)
-            {
-                color = 0x66000000;
-            }
-
-            ImGui.PushClipRect(position - size / 2, position + size / 2, false);
-            drawList.PathArcTo(position, size.X / 2, endAngle - offset, -offset, 50);
+            ImGui.PushClipRect(position - size / 2f, position + size / 2f, false);
+            drawList.PathArcTo(position, size.X / 2f, endAngle - offset, -offset, 32);
             drawList.PathStroke(color, ImDrawFlags.None, size.X);
             ImGui.PopClipRect();
 
-            // text
-            if (elapsed > 0)
-            {
-                DrawOutlinedText($"{Math.Truncate(total - elapsed)}", position, true, scale, drawList);
-            }
+            int remaining = (int)Math.Truncate(info.Total - info.Elapsed);
+            DrawOutlinedText(GetCachedIntString(remaining), position, true, scale, drawList);
         }
 
         public static void SetTooltip(string message)

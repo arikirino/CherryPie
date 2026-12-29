@@ -1,0 +1,12 @@
+{
+  "Name": "Cherry Pie",
+  "InternalName": "CherryPie",
+  "Author": "ari (forked from Tischel's TPie)",
+  "Punchline": "Fast, customizable radial and grid hotbars.",
+  "Description": "Performance-focused fork of TPie with customizable hotbars for Actions, Items, Gear Sets, Macros, Emotes, and Commands.",
+  "RepoUrl": "https://github.com/arikirino/CherryPie",
+  "DalamudApiLevel": 15,
+  "ApplicableVersion": "any",
+  "Tags": [ "UI", "hotbar", "radial" ],
+  "Changelog": "# 1.0.0.0\n- Forked from TPie as Cherry Pie.\n- Major performance overhaul: eliminated per-frame inventory scanning, LINQ/reflection validation, Win32 focus spam, and startup texture loading hitch.\n- Fixed Escape keybind checkbox binding, ImGui ID stack leaks, font handle leak, and action execution via ActionManager."
+}

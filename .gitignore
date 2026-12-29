@@ -367,3 +367,9 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 desktop.ini
+
+# Local build.bat outputs
+/CherryPie.dll
+/CherryPie.json
+/CherryPie.deps.json
+/Media/

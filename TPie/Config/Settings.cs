@@ -24,10 +24,12 @@ namespace TPie.Config
 
         public bool DrawRingBackground = true;
 
-        public RingAnimationType AnimationType = RingAnimationType.Spiral;
-        public float AnimationDuration = 0.2f;
+        public RingAnimationType AnimationType = RingAnimationType.Pop;
+        public RingEasingType AnimationEasing = RingEasingType.CubicOut;
+        public float AnimationDuration = 0.16f;
 
         public bool AnimateIconSizes = true;
+        public float HoverScale = 1.35f;
 
         public bool ShowCooldowns = true;
         public bool ShowRemainingItemCount = true;
@@ -131,6 +133,18 @@ namespace TPie.Config
         None = 0,
         Spiral = 1,
         Sequential = 2,
-        Fade = 3
+        Fade = 3,
+        Pop = 4,
+        Bloom = 5
+    }
+
+    public enum RingEasingType
+    {
+        CubicOut = 0,
+        QuintOut = 1,
+        ExpoOut = 2,
+        BackOut = 3,
+        ElasticOut = 4,
+        Linear = 5
     }
 }

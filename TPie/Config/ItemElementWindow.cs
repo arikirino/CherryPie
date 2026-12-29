@@ -58,12 +58,15 @@ namespace TPie.Config
         {
             if (ItemElement == null) return;
 
+            ItemsHelper.Instance?.EnsureFresh();
+
             ImGui.PushItemWidth(240 * _scale);
             if (ImGui.InputText("Name ##Item", ref _inputText, 100) || _needsSearch)
             {
                 SearchItems(_inputText);
                 _needsSearch = false;
             }
+            ImGui.PopItemWidth();
 
             FocusIfNeeded();
 
