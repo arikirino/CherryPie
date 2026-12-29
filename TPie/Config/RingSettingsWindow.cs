@@ -4,6 +4,7 @@ using Dalamud.Interface.Utility;
 using Dalamud.Interface.Windowing;
 using DelvUI.Helpers;
 using Dalamud.Bindings.ImGui;
+using System;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using Dalamud.Interface.Textures;
@@ -30,6 +31,7 @@ namespace TPie.Config
 
         private int _selectedIndex = -1;
         private float _scale => ImGuiHelpers.GlobalScale;
+        private static readonly string[] _layoutNames = { "Radial", "Grid (Dropdown)" };
 
         private Vector2 _windowPos = Vector2.Zero;
         private Vector2 ItemWindowPos => _windowPos + new Vector2(410 * _scale, 0);
@@ -37,7 +39,7 @@ namespace TPie.Config
         public RingSettingsWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(400, 470);
+            Size = new Vector2(400, 505);
 
             PositionCondition = ImGuiCond.Appearing;
         }
@@ -58,10 +60,13 @@ namespace TPie.Config
 
             // ring preview
             Vector2 margin = new Vector2(20 * _scale);
-            Vector2 ringCenter = _windowPos + new Vector2(Size!.Value.X * _scale + Ring.Radius + margin.X, Size!.Value.Y * _scale / 2f);
+            float previewOffsetX = Ring.LayoutMode == RingLayoutMode.Grid
+                ? MathF.Max(120f, (Math.Clamp(Ring.GridColumns, 1, Math.Max(1, Ring.Items.Count)) * (Ring.ItemSize.X + Ring.GridPadding)) * 0.5f + 24f)
+                : Ring.Radius;
+            Vector2 ringCenter = _windowPos + new Vector2(Size!.Value.X * _scale + previewOffsetX + margin.X, Size!.Value.Y * _scale / 2f);
             Ring.Preview(ringCenter);
 
-            float infoHeight = Ring.KeyBind.Toggle ? 190 : 164;
+            float infoHeight = Ring.KeyBind.Toggle ? 222 : 196;
 
             // info
             ImGui.BeginChild("##Ring_Info", new Vector2(384 * _scale, infoHeight * _scale), true);
@@ -71,6 +76,12 @@ namespace TPie.Config
                 if (ImGui.InputText("Name ##Ring_Info_Name", ref Ring.Name, 100))
                 {
                     WotsitHelper.Instance?.Update();
+                }
+
+                int layoutIndex = (int)Ring.LayoutMode;
+                if (ImGui.Combo("Layout ##Ring_Info_Layout", ref layoutIndex, _layoutNames, _layoutNames.Length))
+                {
+                    Ring.LayoutMode = (RingLayoutMode)layoutIndex;
                 }
 
                 Vector3 color = new Vector3(Ring.Color.X, Ring.Color.Y, Ring.Color.Z);
@@ -89,20 +100,35 @@ namespace TPie.Config
                 ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 4);
                 ImGui.Text("Keybind");
 
-                ImGui.PushItemWidth(128 * _scale);
-                ImGui.DragFloat("Radius ##Ring_Info_Radius", ref Ring.Radius, 1, 150, 500);
+                if (Ring.LayoutMode == RingLayoutMode.Radial)
+                {
+                    ImGui.PushItemWidth(128 * _scale);
+                    ImGui.DragFloat("Radius ##Ring_Info_Radius", ref Ring.Radius, 1, 150, 500);
 
-                ImGui.SameLine();
-                ImGui.DragFloat("Rotation ##Ring_Info_Rotation", ref Ring.Rotation, .5f, -359, 359);
-                ImGui.PopItemWidth();
+                    ImGui.SameLine();
+                    ImGui.DragFloat("Rotation ##Ring_Info_Rotation", ref Ring.Rotation, .5f, -359, 359);
+                    ImGui.PopItemWidth();
+                }
+                else
+                {
+                    ImGui.PushItemWidth(128 * _scale);
+                    ImGui.DragInt("Columns ##Ring_Info_Cols", ref Ring.GridColumns, 0.1f, 1, 12);
+
+                    ImGui.SameLine();
+                    ImGui.DragFloat("Spacing ##Ring_Info_Pad", ref Ring.GridPadding, 0.5f, 0, 32, "%.0fpx");
+                    ImGui.PopItemWidth();
+                }
 
                 ImGui.PushItemWidth(310 * _scale);
                 ImGui.DragFloat2("Items Size ##Ring_Info_ItemSize", ref Ring.ItemSize, 1, 10, 500);
                 ImGui.PopItemWidth();
 
-                ImGui.Checkbox("Line", ref Ring.DrawLine);
+                if (Ring.LayoutMode == RingLayoutMode.Radial)
+                {
+                    ImGui.Checkbox("Line", ref Ring.DrawLine);
+                    ImGui.SameLine();
+                }
 
-                ImGui.SameLine();
                 ImGui.Checkbox("Selection Background", ref Ring.DrawSelectionBackground);
 
                 ImGui.SameLine();
@@ -111,8 +137,16 @@ namespace TPie.Config
 
                 if (Ring.KeyBind.Toggle)
                 {
-                    ImGui.Checkbox("Only execute actions on click", ref Ring.PreventActionOnClose);
-                    DrawHelper.SetTooltip("When enabled, hovering on a item and closing the ring will not execute the hovered action.");
+                    if (Ring.LayoutMode == RingLayoutMode.Grid)
+                    {
+                        ImGui.Checkbox("Close on click", ref Ring.GridCloseOnClick);
+                        DrawHelper.SetTooltip("When disabled, clicking items keeps the grid open until you press Escape or the keybind again.");
+                    }
+                    else
+                    {
+                        ImGui.Checkbox("Only execute actions on click", ref Ring.PreventActionOnClose);
+                        DrawHelper.SetTooltip("When enabled, hovering on a item and closing the ring will not execute the hovered action.");
+                    }
                 }
             }
             ImGui.EndChild();

@@ -11,9 +11,19 @@ using TPie.Models.Elements;
 
 namespace TPie.Models
 {
+    public enum RingLayoutMode
+    {
+        Radial = 0,
+        Grid = 1
+    }
+
     public class Ring
     {
         public string Name;
+        public RingLayoutMode LayoutMode = RingLayoutMode.Radial;
+        public int GridColumns = 4;
+        public float GridPadding = 8f;
+        public bool GridCloseOnClick = false;
         public float Rotation;
         public float Radius;
         public Vector2 ItemSize;
@@ -69,6 +79,7 @@ namespace TPie.Models
         private Vector2? _forcedCenter = null;
 
         private int _selectedIndex = -1;
+        private int _lastClickedIndex = -1;
         private double _selectionStartTime = -1;
         private bool _quickActionSelected = false;
         private bool _canExecuteAction = true;
@@ -162,8 +173,9 @@ namespace TPie.Models
 
             KeyBind currentKeyBind = CurrentKeybind();
 
-            // click to select in toggle mode
-            if (currentKeyBind.Toggle &&
+            // click to select in toggle mode (Radial only; Grid handles clicks directly inside DrawGrid)
+            if (LayoutMode == RingLayoutMode.Radial &&
+                currentKeyBind.Toggle &&
                 IsActive &&
                 ImGui.GetIO().MouseClicked[0] &&
                 ((_selectedIndex >= 0 && _selectedIndex < _validItems.Count) || _quickActionSelected))
@@ -179,7 +191,16 @@ namespace TPie.Models
             }
 
             RefreshValidItems();
-            _canExecuteAction = !KeyBind.Toggle || !PreventActionOnClose;
+            if (LayoutMode == RingLayoutMode.Grid)
+            {
+                // Grid in Toggle mode executes on click, not on close.
+                // Grid in Hold mode executes hovered item on key release (quick-cast).
+                _canExecuteAction = !currentKeyBind.Toggle;
+            }
+            else
+            {
+                _canExecuteAction = !KeyBind.Toggle || !PreventActionOnClose;
+            }
 
             IsActive = _validItems.Count > 0;
             return IsActive;
@@ -196,10 +217,11 @@ namespace TPie.Models
             {
                 if (_canExecuteAction)
                 {
-                    if (_animState == AnimationState.Opened &&
+                    if ((_animState == AnimationState.Opened || (LayoutMode == RingLayoutMode.Grid && _animState == AnimationState.Opening)) &&
                         _center != null &&
                         _selectedIndex >= 0 &&
-                        _selectedIndex < _validItems.Count)
+                        _selectedIndex < _validItems.Count &&
+                        _selectedIndex != _lastClickedIndex)
                     {
                         _validItems[_selectedIndex].ExecuteAction();
                     }
@@ -224,6 +246,9 @@ namespace TPie.Models
             {
                 if (_animState == AnimationState.Closed)
                 {
+                    _lastClickedIndex = -1;
+                    _selectedIndex = -1;
+
                     if (_forcedCenter.HasValue)
                     {
                         _center = _forcedCenter.Value;
@@ -236,7 +261,7 @@ namespace TPie.Models
                             ImGui.GetMainViewport().Size / 2f + Plugin.Settings.CenterPositionOffset;
 
                         // move cursor?
-                        if (!Plugin.Settings.AppearAtCursor && Plugin.Settings.AutoCenterCursor)
+                        if (LayoutMode == RingLayoutMode.Radial && !Plugin.Settings.AppearAtCursor && Plugin.Settings.AutoCenterCursor)
                         {
                             CursorHelper.SetCursorPosition(_center.Value);
                         }
@@ -250,6 +275,12 @@ namespace TPie.Models
             UpdateAnimation();
 
             if (_animState == AnimationState.Closed) return;
+
+            if (LayoutMode == RingLayoutMode.Grid)
+            {
+                DrawGrid(id, mousePos);
+                return;
+            }
 
             int count = _validItems.Count;
             Vector2 center = _center!.Value;
@@ -434,6 +465,218 @@ namespace TPie.Models
 
             ImGui.End();
             ImGui.PopStyleVar();
+        }
+
+        private void DrawGrid(string id, Vector2 mousePos)
+        {
+            int count = _validItems.Count;
+            if (count == 0) return;
+
+            int cols = Math.Clamp(GridColumns, 1, Math.Max(1, count));
+            int rows = (count + cols - 1) / cols;
+
+            float pad = Math.Clamp(GridPadding, 0f, 32f);
+            float outerPad = 12f;
+            float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
+            float hoverMargin = MathF.Max(ItemSize.X, ItemSize.Y) * (hoverMax - 1f) * 0.5f + 6f;
+
+            float panelW = outerPad * 2f + cols * ItemSize.X + (cols - 1) * pad;
+            float panelH = outerPad * 2f + rows * ItemSize.Y + (rows - 1) * pad;
+
+            Vector2 anchor = _center!.Value;
+            Vector2 screenSize = ImGui.GetMainViewport().Size;
+
+            Vector2 panelPos;
+            if (Previewing || !Plugin.Settings.AppearAtCursor)
+            {
+                panelPos = anchor - new Vector2(panelW * 0.5f, panelH * 0.5f);
+            }
+            else
+            {
+                // Summon beside the cursor (to the right & slightly down, flipping if near screen edge)
+                panelPos = anchor + new Vector2(18f, 10f);
+                if (panelPos.X + panelW + hoverMargin > screenSize.X)
+                {
+                    panelPos.X = anchor.X - panelW - 18f;
+                }
+                if (panelPos.Y + panelH + hoverMargin > screenSize.Y)
+                {
+                    panelPos.Y = screenSize.Y - panelH - hoverMargin - 4f;
+                }
+            }
+
+            panelPos.X = Math.Clamp(panelPos.X, hoverMargin + 4f, Math.Max(hoverMargin + 4f, screenSize.X - panelW - hoverMargin - 4f));
+            panelPos.Y = Math.Clamp(panelPos.Y, hoverMargin + 4f, Math.Max(hoverMargin + 4f, screenSize.Y - panelH - hoverMargin - 4f));
+
+            float rawP = (float)Math.Clamp(_animProgress, 0.0, 1.0);
+            float easedP = _animating ? EasingHelper.Ease(rawP, Plugin.Settings.AnimationEasing) : (_animState == AnimationState.Opened ? 1f : 0f);
+            float panelAlpha = Math.Clamp(easedP, 0f, 1f);
+            float slideOffsetY = _animating ? (1f - easedP) * 10f : 0f;
+
+            Vector2 drawPanelPos = new Vector2(panelPos.X, panelPos.Y + slideOffsetY);
+            Vector2 winPos = drawPanelPos - new Vector2(hoverMargin);
+            Vector2 winSize = new Vector2(panelW + hoverMargin * 2f, panelH + hoverMargin * 2f);
+
+            ImGuiHelpers.ForceNextWindowMainViewport();
+            ImGui.SetNextWindowPos(winPos, ImGuiCond.Always);
+            ImGui.SetNextWindowSize(winSize, ImGuiCond.Always);
+            ImGui.SetNextWindowBgAlpha(0);
+
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
+            ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+
+            ImGuiWindowFlags flags =
+                ImGuiWindowFlags.NoTitleBar |
+                ImGuiWindowFlags.NoMove |
+                ImGuiWindowFlags.NoResize |
+                ImGuiWindowFlags.NoScrollbar |
+                ImGuiWindowFlags.NoScrollWithMouse |
+                ImGuiWindowFlags.NoFocusOnAppearing;
+
+            if (Previewing)
+            {
+                flags |= ImGuiWindowFlags.NoInputs;
+            }
+
+            if (!ImGui.Begin($"CherryPie_Grid_{id}", flags))
+            {
+                ImGui.End();
+                ImGui.PopStyleVar(2);
+                return;
+            }
+
+            if (!Previewing && Plugin.Settings.EnableQuickSettings && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Right))
+            {
+                Plugin.ShowRingSettingsWindowInCursor(this);
+            }
+
+            ImDrawListPtr drawList = ImGui.GetWindowDrawList();
+
+            // Sleek dark translucent card backdrop + subtle ring-tinted border
+            uint shadowCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.35f * panelAlpha));
+            uint bgCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0.075f, 0.063f, 0.106f, 0.92f * panelAlpha));
+            uint borderCol = ImGui.ColorConvertFloat4ToU32(new Vector4(_color.X, _color.Y, _color.Z, 0.45f * panelAlpha));
+            const float cornerRadius = 10f;
+
+            drawList.AddRectFilled(drawPanelPos + new Vector2(0f, 4f), drawPanelPos + new Vector2(panelW, panelH + 4f), shadowCol, cornerRadius);
+            drawList.AddRectFilled(drawPanelPos, drawPanelPos + new Vector2(panelW, panelH), bgCol, cornerRadius);
+            drawList.AddRect(drawPanelPos, drawPanelPos + new Vector2(panelW, panelH), borderCol, cornerRadius, ImDrawFlags.None, 1.25f);
+
+            double now = ImGui.GetTime();
+            float dt = _lastDrawTime > 0 ? (float)Math.Clamp(now - _lastDrawTime, 0.0, 0.05) : 0.016f;
+            _lastDrawTime = now;
+
+            int previousSelection = _selectedIndex;
+            _selectedIndex = -1;
+
+            bool canInteract = !Previewing && (_animState == AnimationState.Opened || _animState == AnimationState.Opening);
+
+            // First pass: hit-test and compute tile centers
+            if (_itemPositions.Length < count)
+            {
+                _itemPositions = new Vector2[count];
+                _itemScales = new float[count];
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                int col = i % cols;
+                int row = i / cols;
+                float cx = drawPanelPos.X + outerPad + col * (ItemSize.X + pad) + ItemSize.X * 0.5f;
+                float cy = drawPanelPos.Y + outerPad + row * (ItemSize.Y + pad) + ItemSize.Y * 0.5f;
+                _itemPositions[i] = new Vector2(cx, cy);
+
+                if (canInteract)
+                {
+                    Vector2 min = new Vector2(cx - ItemSize.X * 0.5f - pad * 0.35f, cy - ItemSize.Y * 0.5f - pad * 0.35f);
+                    Vector2 max = new Vector2(cx + ItemSize.X * 0.5f + pad * 0.35f, cy + ItemSize.Y * 0.5f + pad * 0.35f);
+                    if (mousePos.X >= min.X && mousePos.X <= max.X && mousePos.Y >= min.Y && mousePos.Y <= max.Y)
+                    {
+                        _selectedIndex = i;
+                    }
+                }
+            }
+
+            if (previousSelection != _selectedIndex)
+            {
+                _lastClickedIndex = -1;
+                if (_selectedIndex >= 0)
+                {
+                    _selectionStartTime = now;
+                }
+            }
+
+            // Handle left-click on a hovered tile:
+            // - Toggle mode: executes the item; stays open unless GridCloseOnClick is enabled.
+            // - Hold (quick-cast) mode: executes the item while keeping the window open!
+            if (canInteract && _selectedIndex >= 0 && _selectedIndex < count && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            {
+                RingElement clicked = _validItems[_selectedIndex];
+                if (clicked is NestedRingElement nested && nested.GetRing() is Ring targetRing)
+                {
+                    targetRing.SetTemporalKeybind(CurrentKeybind());
+                    Plugin.RingsManager?.ForceRing(targetRing);
+                    _selectionStartTime = -1;
+                    if (nested.KeepCenter && _center.HasValue)
+                    {
+                        targetRing._forcedCenter = _center;
+                    }
+                }
+                else
+                {
+                    clicked.ExecuteAction();
+                    _lastClickedIndex = _selectedIndex;
+
+                    if (CurrentKeybind().Toggle && GridCloseOnClick)
+                    {
+                        _canExecuteAction = false;
+                        CurrentKeybind().Deactivate();
+                    }
+                }
+            }
+
+            // Second pass: draw non-selected tiles first, then hovered tile on top so hover zoom never clips under neighbors
+            for (int pass = 0; pass < 2; pass++)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    bool selected = !Previewing && i == _selectedIndex;
+                    if ((pass == 0 && selected) || (pass == 1 && !selected)) continue;
+
+                    float targetScale = (!Previewing && Plugin.Settings.AnimateIconSizes && selected) ? hoverMax : 1f;
+                    _currentItemScales[i] = EasingHelper.Damp(_currentItemScales[i], targetScale, 20f, dt);
+
+                    float animScale = _itemsAnimScales.Length > i ? _itemsAnimScales[i] : 1f;
+                    float alpha = _itemsAlpha.Length > i ? _itemsAlpha[i] : panelAlpha;
+                    float finalScale = Math.Max(0.01f, _currentItemScales[i] * animScale);
+
+                    _validItems[i].Draw(
+                        _itemPositions[i],
+                        ItemSize,
+                        finalScale,
+                        DrawSelectionBackground && selected,
+                        _baseColor,
+                        alpha,
+                        ShowTooltips,
+                        drawList
+                    );
+                }
+            }
+
+            ImGui.End();
+            ImGui.PopStyleVar(2);
+        }
+
+        public void CancelClose()
+        {
+            _canExecuteAction = false;
+            _selectedIndex = -1;
+            _lastClickedIndex = -1;
+            CurrentKeybind().Deactivate();
+            if (!Previewing && _animState != AnimationState.Closed && _animState != AnimationState.Closing)
+            {
+                SetAnimState(AnimationState.Closing);
+            }
         }
 
         private Vector2 ValidatedPosition(Vector2 pos)

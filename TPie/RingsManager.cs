@@ -35,15 +35,16 @@ namespace TPie
 
             if (_activeRing != null)
             {
-                if (Plugin.Settings.EnableEscapeKeybind && 
-                    _activeRing.KeyBind.Toggle &&
-                    KeyboardHelper.Instance.IsEscapePressed())
+                bool allowEscape = _activeRing.KeyBind.Toggle &&
+                    (Plugin.Settings.EnableEscapeKeybind || _activeRing.LayoutMode == RingLayoutMode.Grid);
+
+                if (allowEscape && KeyboardHelper.Instance.IsEscapePressed())
                 {
-                    _activeRing.KeyBind.Deactivate();
+                    _activeRing.CancelClose();
                 }
                 else
                 {
-                    _activeRing?.Update();
+                    _activeRing.Update();
                 }
             }
 
