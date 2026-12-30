@@ -30,7 +30,6 @@ namespace CherryPie.Config
         }
 
         private int _selectedIndex = -1;
-        private int _draggedItemIndex = -1;
         private bool _previewOnLeft = false;
         private float _previewOffsetY = 0f;
         private float _scale => ImGuiHelpers.GlobalScale;
@@ -183,12 +182,6 @@ namespace CherryPie.Config
 
             ImGui.Spacing();
 
-            if (_draggedItemIndex >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
-            {
-                _draggedItemIndex = -1;
-                Settings.Save(Plugin.Settings);
-            }
-
             // items
             var flags = ImGuiTableFlags.RowBg |
                 ImGuiTableFlags.BordersOuter |
@@ -200,15 +193,12 @@ namespace CherryPie.Config
             float tableW = MathF.Max(200f * _scale, avail.X - 34f * _scale);
             float tableH = MathF.Max(140f * _scale, avail.Y);
 
-            int swapItemTarget = -1;
-
             bool showQuickCol = Ring.LayoutMode == RingLayoutMode.Radial;
-            int colCount = showQuickCol ? 5 : 4;
+            int colCount = showQuickCol ? 4 : 3;
 
             DrawHelper.PushTableStyle();
             if (ImGui.BeginTable("##Item_Table", colCount, flags, new Vector2(tableW, tableH)))
             {
-                ImGui.TableSetupColumn("##Grab", ImGuiTableColumnFlags.WidthFixed, 22 * _scale);
                 ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 0.35f);
                 ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthFixed, 30 * _scale);
                 ImGui.TableSetupColumn("Description", ImGuiTableColumnFlags.WidthStretch, 1.0f);
@@ -227,41 +217,8 @@ namespace CherryPie.Config
                     ImGui.PushID(i);
                     ImGui.TableNextRow(ImGuiTableRowFlags.None, 28 * _scale);
 
-                    if (_draggedItemIndex == i)
-                    {
-                        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(ImGuiCol.TabActive) & 0x44FFFFFFu);
-                    }
-
-                    // grab handle
-                    if (ImGui.TableSetColumnIndex(0))
-                    {
-                        Vector2 rowStart = ImGui.GetCursorScreenPos();
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
-                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1, 1, 1, 0.1f));
-                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(1, 1, 1, 0.2f));
-                        ImGui.Button(FontAwesomeIcon.GripVertical.ToIconString(), new Vector2(18 * _scale, 24 * _scale));
-                        ImGui.PopStyleColor(3);
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Drag to reorder (or drag directly in the preview)");
-
-                        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 2f))
-                        {
-                            _draggedItemIndex = i;
-                        }
-
-                        if (_draggedItemIndex >= 0 && _draggedItemIndex != i)
-                        {
-                            float my = ImGui.GetMousePos().Y;
-                            if (my >= rowStart.Y && my <= rowStart.Y + 28 * _scale)
-                            {
-                                swapItemTarget = i;
-                            }
-                        }
-                    }
-
                     // type
-                    if (ImGui.TableSetColumnIndex(1))
+                    if (ImGui.TableSetColumnIndex(0))
                     {
                         if (ImGui.Selectable(item.UserFriendlyName(), _selectedIndex == i, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, 24 * _scale)))
                         {
@@ -271,7 +228,7 @@ namespace CherryPie.Config
                     }
 
                     // icon
-                    if (ImGui.TableSetColumnIndex(2))
+                    if (ImGui.TableSetColumnIndex(1))
                     {
                         ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(item.IconID, item.isHQ());
                         if (texture != null)
@@ -281,7 +238,7 @@ namespace CherryPie.Config
                     }
 
                     // description
-                    if (ImGui.TableSetColumnIndex(3))
+                    if (ImGui.TableSetColumnIndex(2))
                     {
                         ImGui.AlignTextToFramePadding();
                         bool valid = item.IsValid();
@@ -295,7 +252,7 @@ namespace CherryPie.Config
                     }
 
                     // quick action (Pie mode only)
-                    if (showQuickCol && ImGui.TableSetColumnIndex(4))
+                    if (showQuickCol && ImGui.TableSetColumnIndex(3))
                     {
                         if (item is not NestedRingElement)
                         {
@@ -310,13 +267,6 @@ namespace CherryPie.Config
                     }
 
                     ImGui.PopID();
-                }
-
-                if (swapItemTarget >= 0 && _draggedItemIndex >= 0)
-                {
-                    Ring.MoveItem(_draggedItemIndex, swapItemTarget);
-                    if (_selectedIndex == _draggedItemIndex) _selectedIndex = swapItemTarget;
-                    _draggedItemIndex = swapItemTarget;
                 }
 
                 ImGui.EndTable();
