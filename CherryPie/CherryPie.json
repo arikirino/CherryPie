@@ -1,9 +1,9 @@
 {
   "Name": "Cherry Pie",
   "InternalName": "CherryPie",
-  "Author": "ari",
-  "Punchline": "Fast, customizable radial and grid hotbars.",
-  "Description": "Fast, customizable radial and grid hotbars for Actions, Items, Gear Sets, Macros, Emotes, and Commands.",
+  "Author": "ari (forked from Tischel's TPie)",
+  "Punchline": "Fork of TPie with grid hotbars, redesigned UI, and much better performance.",
+  "Description": "A fork of Tischel's TPie with a big performance overhaul, a new floating Grid (Dropdown) layout, redesigned settings with drag-to-reorder and custom fonts/styling, slash-command autocomplete, multiline macros, smoother animations, and one-click TPie import. Lets you summon radial or grid hotbars for Actions, Items, Gear Sets, Macros, Emotes, Commands, and nested menus.",
   "RepoUrl": "https://github.com/arikirino/CherryPie",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
