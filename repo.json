@@ -4,7 +4,7 @@
     "Name": "Cherry Pie",
     "InternalName": "CherryPie",
     "AssemblyVersion": "1.8.1.0",
-    "Description": "A fork of Tischel's TPie with a big performance overhaul, a new floating Grid (Dropdown) layout, redesigned settings with drag-to-reorder and custom fonts/styling, slash-command autocomplete, multiline macros, smoother animations, and one-click TPie import. Lets you summon radial or grid hotbars for Actions, Items, Gear Sets, Macros, Emotes, Commands, and nested menus.",
+    "Description": "Summon radial rings or floating button grids for Actions, Items, Gear Sets, Macros, Emotes, Commands, Mounts, Minions, Waymarks, and nested menus. Forked from TPie with one-click TPie import.",
     "ApplicableVersion": "any",
     "RepoUrl": "https://github.com/arikirino/CherryPie",
     "Tags": [
@@ -18,7 +18,7 @@
     "CanUnloadAsync": false,
     "LoadPriority": 0,
     "IconUrl": "https://raw.githubusercontent.com/arikirino/CherryPie/master/CherryPie/Media/icon.png",
-    "Punchline": "Customizable radial/grid hotbars with more QoL!",
+    "Punchline": "Radial and grid hotbars for FFXIV.",
     "AcceptsFeedback": true,
     "IsHide": false,
     "IsTestingExclusive": false,
