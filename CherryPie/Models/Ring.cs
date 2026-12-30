@@ -98,6 +98,7 @@ namespace CherryPie.Models
         private int _selectedIndex = -1;
         private int _lastClickedIndex = -1;
         private int _previewDragIndex = -1;
+        private int _previewContextIndex = -1;
         private double _selectionStartTime = -1;
         private bool _quickActionSelected = false;
         private bool _canExecuteAction = true;
@@ -189,10 +190,83 @@ namespace CherryPie.Models
                         n.DrawText = drawText;
                         n.DrawTextOnlyWhenSelected = onlyWhenSelected;
                         break;
+                    case ExtraElement x:
+                        x.DrawText = drawText;
+                        x.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
                 }
             }
 
             Settings.Save(Plugin.Settings);
+        }
+
+        public void SetForcedCenter(Vector2? center)
+        {
+            _forcedCenter = center;
+        }
+
+        public int DuplicateItem(int index)
+        {
+            if (index < 0 || index >= Items.Count) return -1;
+            RingElement? copy = Items[index].Clone();
+            if (copy == null) return -1;
+
+            int insertAt = index + 1;
+            Items.Insert(insertAt, copy);
+            if (QuickActionIndex >= insertAt)
+            {
+                QuickActionIndex++;
+            }
+            RefreshValidItems();
+            Settings.Save(Plugin.Settings);
+            return insertAt;
+        }
+
+        public void RemoveItem(int index)
+        {
+            if (index < 0 || index >= Items.Count) return;
+
+            Items.RemoveAt(index);
+            if (QuickActionIndex == index)
+            {
+                QuickActionIndex = -1;
+            }
+            else if (QuickActionIndex > index)
+            {
+                QuickActionIndex--;
+            }
+            RefreshValidItems();
+            Settings.Save(Plugin.Settings);
+        }
+
+        private void DrawPreviewContextMenu()
+        {
+            if (!Previewing) return;
+
+            if (ImGui.BeginPopup("##PreviewItemCtx"))
+            {
+                if (_previewContextIndex >= 0 && _previewContextIndex < _validItems.Count)
+                {
+                    RingElement target = _validItems[_previewContextIndex];
+                    int rawIdx = Items.IndexOf(target);
+
+                    if (target is not SpacerElement && ImGui.MenuItem("Edit"))
+                    {
+                        Plugin.ShowElementWindow(ImGui.GetMousePos(), this, target);
+                    }
+
+                    if (rawIdx >= 0 && ImGui.MenuItem("Duplicate"))
+                    {
+                        DuplicateItem(rawIdx);
+                    }
+
+                    if (rawIdx >= 0 && ImGui.MenuItem("Delete"))
+                    {
+                        RemoveItem(rawIdx);
+                    }
+                }
+                ImGui.EndPopup();
+            }
         }
 
         private void HandlePreviewDrag(int hoveredIndex)
@@ -253,6 +327,10 @@ namespace CherryPie.Models
             for (int i = 0; i < Items.Count; i++)
             {
                 RingElement item = Items[i];
+                if (LayoutMode == RingLayoutMode.Radial && item is SpacerElement)
+                {
+                    continue;
+                }
                 if (item != quickAction && item.IsValid())
                 {
                     _validItems.Add(item);
@@ -543,6 +621,11 @@ namespace CherryPie.Models
                     }
                 }
                 HandlePreviewDrag(previewHovered);
+                if (previewHovered >= 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                {
+                    _previewContextIndex = previewHovered;
+                    ImGui.OpenPopup("##PreviewItemCtx");
+                }
             }
 
             float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
@@ -585,6 +668,8 @@ namespace CherryPie.Models
                 _selectionStartTime = ImGui.GetTime();
             }
 
+            DrawPreviewContextMenu();
+
             ImGui.End();
             ImGui.PopStyleVar();
         }
@@ -602,8 +687,12 @@ namespace CherryPie.Models
             float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
             float hoverMargin = MathF.Max(ItemSize.X, ItemSize.Y) * (hoverMax - 1f) * 0.5f + 6f;
 
+            Ring? parentRing = !Previewing ? Plugin.RingsManager?.CurrentParentRing : null;
+            bool showHeader = parentRing != null && Plugin.Settings.GridShowNestedHeader;
+            float headerH = showHeader ? (24f * ImGuiHelpers.GlobalScale + 6f) : 0f;
+
             float panelW = outerPad * 2f + cols * ItemSize.X + (cols - 1) * pad;
-            float panelH = outerPad * 2f + rows * ItemSize.Y + (rows - 1) * pad;
+            float panelH = outerPad * 2f + headerH + rows * ItemSize.Y + (rows - 1) * pad;
 
             Vector2 anchor = _center!.Value;
             Vector2 screenSize = ImGui.GetMainViewport().Size;
@@ -718,6 +807,41 @@ namespace CherryPie.Models
 
             bool canInteract = !Previewing && (_animState == AnimationState.Opened || _animState == AnimationState.Opening);
 
+            // Optional slim nested header with Back button
+            if (showHeader)
+            {
+                float uiScale = ImGuiHelpers.GlobalScale;
+                float barH = 22f * uiScale;
+                Vector2 barMin = drawPanelPos + new Vector2(outerPad, outerPad * 0.7f);
+                Vector2 backSize = new Vector2(24f * uiScale, barH);
+                Vector2 backMax = barMin + backSize;
+                bool backHovered = canInteract &&
+                    mousePos.X >= barMin.X && mousePos.X <= backMax.X &&
+                    mousePos.Y >= barMin.Y && mousePos.Y <= backMax.Y;
+
+                uint backBg = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, (backHovered ? 0.22f : 0.10f) * panelAlpha));
+                drawList.AddRectFilled(barMin, backMax, backBg, 5f * uiScale);
+
+                uint textCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0.93f, 0.91f, 0.96f, panelAlpha));
+                Vector2 arrowSize = ImGui.CalcTextSize("<");
+                drawList.AddText(barMin + (backSize - arrowSize) * 0.5f, textCol, "<");
+
+                Vector2 titlePos = new Vector2(backMax.X + 8f * uiScale, barMin.Y + (barH - ImGui.GetTextLineHeight()) * 0.5f);
+                drawList.AddText(titlePos, textCol, Name);
+
+                uint sepCol = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 0.10f * panelAlpha));
+                float sepY = drawPanelPos.Y + outerPad + headerH - 4f;
+                drawList.AddLine(new Vector2(drawPanelPos.X + outerPad, sepY), new Vector2(panelEnd.X - outerPad, sepY), sepCol, 1f);
+
+                if (backHovered && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                {
+                    Plugin.RingsManager?.GoBackToParent(_center, CurrentKeybind());
+                    ImGui.End();
+                    ImGui.PopStyleVar(2);
+                    return;
+                }
+            }
+
             // First pass: hit-test and compute tile centers
             if (_itemPositions.Length < count)
             {
@@ -730,11 +854,14 @@ namespace CherryPie.Models
                 int col = i % cols;
                 int row = i / cols;
                 float cx = drawPanelPos.X + outerPad + col * (ItemSize.X + pad) + ItemSize.X * 0.5f;
-                float cy = drawPanelPos.Y + outerPad + row * (ItemSize.Y + pad) + ItemSize.Y * 0.5f;
+                float cy = drawPanelPos.Y + outerPad + headerH + row * (ItemSize.Y + pad) + ItemSize.Y * 0.5f;
                 _itemPositions[i] = new Vector2(cx, cy);
 
                 if (canInteract || Previewing)
                 {
+                    bool isSpacer = _validItems[i] is SpacerElement;
+                    if (!Previewing && isSpacer) continue;
+
                     Vector2 min = new Vector2(cx - ItemSize.X * 0.5f - pad * 0.35f, cy - ItemSize.Y * 0.5f - pad * 0.35f);
                     Vector2 max = new Vector2(cx + ItemSize.X * 0.5f + pad * 0.35f, cy + ItemSize.Y * 0.5f + pad * 0.35f);
                     if (mousePos.X >= min.X && mousePos.X <= max.X && mousePos.Y >= min.Y && mousePos.Y <= max.Y)
@@ -748,6 +875,11 @@ namespace CherryPie.Models
             if (Previewing)
             {
                 HandlePreviewDrag(previewHovered);
+                if (previewHovered >= 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                {
+                    _previewContextIndex = previewHovered;
+                    ImGui.OpenPopup("##PreviewItemCtx");
+                }
             }
 
             if (previousSelection != _selectedIndex)
@@ -773,7 +905,7 @@ namespace CherryPie.Models
                 if (clicked is NestedRingElement nested && nested.GetRing() is Ring targetRing)
                 {
                     targetRing.SetTemporalKeybind(CurrentKeybind());
-                    Plugin.RingsManager?.ForceRing(targetRing);
+                    Plugin.RingsManager?.ForceRing(targetRing, this);
                     _selectionStartTime = -1;
                     if (nested.KeepCenter && _center.HasValue)
                     {
@@ -833,16 +965,26 @@ namespace CherryPie.Models
                     float finalScale = Math.Max(0.01f, _currentItemScales[i] * animScale * clickScaleMul);
 
                     uint selectionColor = (DrawSelectionBackground || isDragged) ? _baseColor : 0u;
-                    _validItems[i].Draw(
-                        _itemPositions[i],
-                        ItemSize,
-                        finalScale,
-                        selected || isDragged,
-                        selectionColor,
-                        alpha,
-                        ShowTooltips && !Previewing,
-                        drawList
-                    );
+                    if (_validItems[i] is SpacerElement spacer)
+                    {
+                        if (Previewing)
+                        {
+                            spacer.DrawPreviewPlaceholder(_itemPositions[i], ItemSize, finalScale, isDragged || isPreviewHover, selectionColor, alpha, drawList);
+                        }
+                    }
+                    else
+                    {
+                        _validItems[i].Draw(
+                            _itemPositions[i],
+                            ItemSize,
+                            finalScale,
+                            selected || isDragged,
+                            selectionColor,
+                            alpha,
+                            ShowTooltips && !Previewing,
+                            drawList
+                        );
+                    }
 
                     if (clickFlashAlpha > 0.001f)
                     {
@@ -858,6 +1000,8 @@ namespace CherryPie.Models
                     }
                 }
             }
+
+            DrawPreviewContextMenu();
 
             ImGui.End();
             ImGui.PopStyleVar(2);
@@ -921,7 +1065,7 @@ namespace CherryPie.Models
             {
                 ring.SetTemporalKeybind(CurrentKeybind());
 
-                Plugin.RingsManager?.ForceRing(ring);
+                Plugin.RingsManager?.ForceRing(ring, this);
                 _selectionStartTime = -1;
 
                 if (nestedRing.KeepCenter && _center.HasValue)

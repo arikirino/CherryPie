@@ -19,7 +19,7 @@ namespace CherryPie.Config
         public KeyBindWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(300, 330);
+            Size = new Vector2(300, 368);
 
             PositionCondition = ImGuiCond.Appearing;
 
@@ -82,7 +82,33 @@ namespace CherryPie.Config
             // jobs
             ImGui.NewLine();
             ImGui.Text("Use for specific jobs:");
-            ImGui.BeginChild("##KeyBind_Jobs", new Vector2(280 * _scale, 144 * _scale), true);
+            if (ImGui.SmallButton("Combat"))
+            {
+                keyBind.Jobs.Clear();
+                foreach (JobRoles role in new[] { JobRoles.Tank, JobRoles.Healer, JobRoles.DPSMelee, JobRoles.DPSRanged, JobRoles.DPSCaster })
+                {
+                    foreach (uint job in JobsHelper.JobsByRole[role]) keyBind.Jobs.Add(job);
+                }
+                Plugin.Settings.ValidateKeyBind(Ring);
+            }
+            ImGui.SameLine(0, 6 * _scale);
+            if (ImGui.SmallButton("DoH / DoL"))
+            {
+                keyBind.Jobs.Clear();
+                foreach (JobRoles role in new[] { JobRoles.Crafter, JobRoles.Gatherer })
+                {
+                    foreach (uint job in JobsHelper.JobsByRole[role]) keyBind.Jobs.Add(job);
+                }
+                Plugin.Settings.ValidateKeyBind(Ring);
+            }
+            ImGui.SameLine(0, 6 * _scale);
+            if (ImGui.SmallButton("Clear"))
+            {
+                keyBind.Jobs.Clear();
+                Plugin.Settings.ValidateKeyBind(Ring);
+            }
+
+            ImGui.BeginChild("##KeyBind_Jobs", new Vector2(280 * _scale, 152 * _scale), true);
             {
                 ImGui.Combo("Role", ref _selectedRole, _roleNames, _roleNames.Length);
                 DrawJobs((JobRoles)_selectedRole);

@@ -23,19 +23,21 @@ namespace CherryPie.Models.Elements
 
         public override unsafe void ExecuteAction()
         {
+            UsableItem? item = ItemsHelper.Instance?.GetUsableItem(ItemID, HQ);
+            if (item == null || item.Count == 0) return;
+
             uint id = HQ ? ItemID + 1000000 : ItemID;
             ItemsHelper.Instance?.Use(id);
         }
 
         public override bool IsValid()
         {
-            UsableItem? item = ItemsHelper.Instance?.GetUsableItem(ItemID, HQ);
-            return ItemID > 0 && item?.Count > 0;
+            return ItemID > 0;
         }
 
         public override string InvalidReason()
         {
-            return "This item won't show if it's not in your inventory.";
+            return "Select an item.";
         }
 
         public override string Description()
@@ -43,7 +45,7 @@ namespace CherryPie.Models.Elements
             UsableItem? item = ItemsHelper.Instance?.GetUsableItem(ItemID, HQ);
 
             string hqString = HQ ? " (HQ)" : "";
-            string countString = item?.Count > 0 && item?.IsKey == false ? $" x{item.Count}" : "";
+            string countString = item?.IsKey == true ? "" : $" x{item?.Count ?? 0}";
 
             return $"{Name}{hqString}{countString}";
         }
@@ -55,23 +57,36 @@ namespace CherryPie.Models.Elements
 
         public override void Draw(Vector2 position, Vector2 size, float scale, bool selected, uint color, float alpha, bool tooltip, ImDrawListPtr drawList)
         {
-            base.Draw(position, size, scale, selected, color, alpha, tooltip, drawList);
+            UsableItem? item = ItemsHelper.Instance?.GetUsableItem(ItemID, HQ);
+            uint count = item?.Count ?? 0;
+            bool empty = item == null || count == 0;
+            float drawAlpha = empty ? alpha * 0.38f : alpha;
+
+            base.Draw(position, size, scale, selected, color, drawAlpha, tooltip, drawList);
 
             size = size * scale;
 
-            UsableItem? item = ItemsHelper.Instance?.GetUsableItem(ItemID, HQ);
-            if (item == null) return;
-
-            // count
-            if (Plugin.Settings.ShowRemainingItemCount && item.Count > 1)
+            // count badge (shows 0 in red when out of stock, or remaining stack count)
+            if (Plugin.Settings.ShowRemainingItemCount && item?.IsKey != true)
             {
-                DrawHelper.DrawOutlinedText(DrawHelper.GetCachedIntString((int)item.Count), position + size / 2 - new Vector2(2 * scale), true, scale, drawList, null, alpha);
+                Vector2 textPos = position + size / 2 - new Vector2(2 * scale);
+                if (empty)
+                {
+                    uint aByte = (uint)(System.Math.Clamp(alpha, 0f, 1f) * 255f + 0.5f) << 24;
+                    uint redFill = aByte | 0x005A60E0u;
+                    uint blackOutline = aByte;
+                    DrawHelper.DrawOutlinedText("0", textPos, true, scale, redFill, blackOutline, drawList);
+                }
+                else
+                {
+                    DrawHelper.DrawOutlinedText(DrawHelper.GetCachedIntString((int)count), textPos, true, scale, drawList, null, alpha);
+                }
             }
 
             // cooldown
-            if (Plugin.Settings.ShowCooldowns)
+            if (!empty && Plugin.Settings.ShowCooldowns)
             {
-                DrawHelper.DrawCooldown(item.IsKey ? ActionType.EventItem : ActionType.Item, ItemID, position, size, scale, drawList, alpha);
+                DrawHelper.DrawCooldown(item!.IsKey ? ActionType.EventItem : ActionType.Item, ItemID, position, size, scale, drawList, alpha);
             }
         }
     }

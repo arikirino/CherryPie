@@ -58,7 +58,7 @@ namespace CherryPie.Models.Elements
 
         private static readonly Dictionary<Type, string> _friendlyNameCache = new();
 
-        public string UserFriendlyName()
+        public virtual string UserFriendlyName()
         {
             Type type = GetType();
             if (_friendlyNameCache.TryGetValue(type, out string? cached))
@@ -73,6 +73,17 @@ namespace CherryPie.Models.Elements
         }
 
         public virtual bool isHQ() => false;
+
+        public RingElement? Clone()
+        {
+            var settings = new JsonSerializerSettings
+            {
+                TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,
+                TypeNameHandling = TypeNameHandling.Objects
+            };
+            string json = JsonConvert.SerializeObject(this, settings);
+            return JsonConvert.DeserializeObject<RingElement>(json);
+        }
     }
 
     internal class RingElementConverter : JsonConverter
@@ -164,6 +175,27 @@ namespace CherryPie.Models.Elements
                         uint iconId = jo.Value<uint>("IconID");
 
                         EmoteElement element = new EmoteElement(name, command, drawText, drawTextOnlyWhenSelected, iconId);
+                        element.Border = border;
+                        return element;
+                    }
+
+                    if (type.Contains("SpacerElement"))
+                    {
+                        SpacerElement element = new SpacerElement();
+                        element.Border = border;
+                        return element;
+                    }
+
+                    if (type.Contains("ExtraElement"))
+                    {
+                        ExtraActionKind kind = (ExtraActionKind)(jo.Value<int?>("Kind") ?? 0);
+                        uint targetId = jo.Value<uint>("TargetID");
+                        string name = jo.Value<string>("Name") ?? "";
+                        bool drawText = jo.GetValue("DrawText") != null && jo.Value<bool>("DrawText");
+                        bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null && jo.Value<bool>("DrawTextOnlyWhenSelected");
+                        uint iconId = jo.Value<uint>("IconID");
+
+                        ExtraElement element = new ExtraElement(kind, targetId, name, drawText, drawTextOnlyWhenSelected, iconId);
                         element.Border = border;
                         return element;
                     }

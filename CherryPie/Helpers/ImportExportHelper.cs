@@ -61,6 +61,18 @@ namespace CherryPie.Helpers
             return result;
         }
 
+        public static Ring? CloneRing(Ring source)
+        {
+            string exported = GenerateExportString(source);
+            List<Ring> imported = ImportRings(exported);
+            if (imported.Count == 0) return null;
+
+            Ring copy = imported[0];
+            copy.Name = $"{source.Name} (Copy)";
+            copy.KeyBind.Reset();
+            return copy;
+        }
+
         public static List<Ring> ImportRings(string importString)
         {
             List<Ring> result = new List<Ring>();

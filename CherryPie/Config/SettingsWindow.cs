@@ -37,6 +37,8 @@ namespace CherryPie.Config
         private string _tpieSettingsPath = "";
         private string _tpieImportStatus = "";
         private bool _tpieImportOk = false;
+        private string _menuActionStatus = "";
+        private double _menuActionStatusUntil = 0;
 
         private float _scale => ImGuiHelpers.GlobalScale;
 
@@ -385,6 +387,8 @@ namespace CherryPie.Config
                 ImGui.SameLine(0, 12 * _scale);
                 ImGui.Checkbox("Drop Shadow", ref Settings.GridDrawShadow);
 
+                ImGui.Checkbox("Nested menu back header", ref Settings.GridShowNestedHeader);
+
                 ImGui.Spacing();
                 ImGui.TextUnformatted("Background Image (optional PNG/JPG)");
                 ImGui.PushItemWidth(260 * _scale);
@@ -476,8 +480,13 @@ namespace CherryPie.Config
                     {
                         Plugin.Settings.AddRing(ring);
                     }
+
+                    _menuActionStatus = newRings.Count > 0
+                        ? $"Imported {newRings.Count} menu(s)."
+                        : "Clipboard didn't contain a valid menu string.";
+                    _menuActionStatusUntil = ImGui.GetTime() + 3.0;
                 }
-                DrawHelper.SetTooltip("Imports menus from a TPie / Cherry Pie clipboard string");
+                DrawHelper.SetTooltip("Import one or more menus from a share string");
 
                 ImGui.SameLine(0, 8 * _scale);
                 if (ImGui.Button("From TPie"))
@@ -487,6 +496,12 @@ namespace CherryPie.Config
                     _openImportTPieModal = true;
                 }
                 DrawHelper.SetTooltip("Import menus and settings from an existing TPie Settings.json");
+
+                if (!string.IsNullOrEmpty(_menuActionStatus) && ImGui.GetTime() < _menuActionStatusUntil)
+                {
+                    ImGui.SameLine(0, 10 * _scale);
+                    ImGui.TextDisabled(_menuActionStatus);
+                }
             }
             DrawHelper.EndSection();
 
@@ -514,7 +529,7 @@ namespace CherryPie.Config
                 ImGui.TableSetupColumn("Color", ImGuiTableColumnFlags.WidthFixed, 30 * _scale);
                 ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 1.0f);
                 ImGui.TableSetupColumn("Keybind", ImGuiTableColumnFlags.WidthStretch, 0.9f);
-                ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 68 * _scale);
+                ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 126 * _scale);
 
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
@@ -611,9 +626,37 @@ namespace CherryPie.Config
                             Plugin.ShowRingSettingsWindow(RingWindowPos, ring);
                         }
                         ImGui.PopFont();
-                        DrawHelper.SetTooltip("Edit Menu");
+                        DrawHelper.SetTooltip("Edit");
 
-                        ImGui.SameLine(0, 6 * _scale);
+                        ImGui.SameLine(0, 4 * _scale);
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        if (ImGui.Button(FontAwesomeIcon.Copy.ToIconString()))
+                        {
+                            Ring? copy = ImportExportHelper.CloneRing(ring);
+                            if (copy != null)
+                            {
+                                Rings.Insert(i + 1, copy);
+                                Settings.Save(Settings);
+                                WotsitHelper.Instance?.Update();
+                                _menuActionStatus = $"Duplicated '{ring.Name}'.";
+                                _menuActionStatusUntil = ImGui.GetTime() + 3.0;
+                            }
+                        }
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Duplicate");
+
+                        ImGui.SameLine(0, 4 * _scale);
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        if (ImGui.Button(FontAwesomeIcon.ShareAlt.ToIconString()))
+                        {
+                            ImGui.SetClipboardText(ImportExportHelper.GenerateExportString(ring));
+                            _menuActionStatus = $"Copied '{ring.Name}' share string.";
+                            _menuActionStatusUntil = ImGui.GetTime() + 3.0;
+                        }
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Copy share string");
+
+                        ImGui.SameLine(0, 4 * _scale);
                         ImGui.PushFont(UiBuilder.IconFont);
                         if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
                         {

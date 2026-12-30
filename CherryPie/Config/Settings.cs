@@ -40,6 +40,7 @@ namespace CherryPie.Config
         public float GridCornerRadius = 10f;
         public float GridOuterPadding = 12f;
         public bool GridDrawShadow = true;
+        public bool GridShowNestedHeader = true;
         public string GridBackgroundImagePath = "";
         public float GridBackgroundImageAlpha = 0.6f;
 
@@ -61,7 +62,7 @@ namespace CherryPie.Config
 
         public void AddRing(Ring ring)
         {
-            if (Rings.Any(o => o.KeyBind.Equals(ring.KeyBind)))
+            if (ring.KeyBind.Key != 0 && HasConflictingKeyBind(ring))
             {
                 ring.KeyBind.Reset();
             }
@@ -69,6 +70,22 @@ namespace CherryPie.Config
             Rings.Add(ring);
 
             WotsitHelper.Instance?.Update();
+        }
+
+        private bool HasConflictingKeyBind(Ring candidate)
+        {
+            foreach (Ring existing in Rings)
+            {
+                if (existing == candidate) continue;
+                if (!existing.KeyBind.Equals(candidate.KeyBind)) continue;
+
+                if (candidate.KeyBind.IsGlobal || existing.KeyBind.IsGlobal)
+                    return true;
+
+                if (candidate.KeyBind.Jobs.Overlaps(existing.KeyBind.Jobs))
+                    return true;
+            }
+            return false;
         }
 
         public void ValidateKeyBind(Ring prioritizedRing)

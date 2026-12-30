@@ -57,6 +57,7 @@ namespace CherryPie
         private static CommandElementWindow _commandElementWindow = null!;
         private static GameMacroElementWindow _gameMacroElementWindow = null!;
         private static NestedRingElementWindow _nestedRingElementWindow = null!;
+        private static ExtraElementWindow _extraElementWindow = null!;
         private static IconBrowserWindow _iconBrowserWindow = null!;
         private static KeyBindWindow _keyBindWindow = null!;
 
@@ -207,6 +208,7 @@ namespace CherryPie
             _commandElementWindow = new CommandElementWindow("Edit Command");
             _gameMacroElementWindow = new GameMacroElementWindow("Edit Game Macro");
             _nestedRingElementWindow = new NestedRingElementWindow("Edit Nested Menu");
+            _extraElementWindow = new ExtraElementWindow("Edit Mount / Minion / Waymark");
             _iconBrowserWindow = new IconBrowserWindow("Icon Picker");
             _keyBindWindow = new KeyBindWindow("Edit Keybind");
 
@@ -220,6 +222,7 @@ namespace CherryPie
             _windowSystem.AddWindow(_commandElementWindow);
             _windowSystem.AddWindow(_gameMacroElementWindow);
             _windowSystem.AddWindow(_nestedRingElementWindow);
+            _windowSystem.AddWindow(_extraElementWindow);
             _windowSystem.AddWindow(_iconBrowserWindow);
             _windowSystem.AddWindow(_keyBindWindow);
         }
@@ -263,6 +266,7 @@ namespace CherryPie
             _gameMacroElementWindow.IsOpen = false;
             _emoteElementWindow.IsOpen = false;
             _nestedRingElementWindow.IsOpen = false;
+            _extraElementWindow.IsOpen = false;
 
             // action
             if (element is ActionElement actionElement)
@@ -305,6 +309,12 @@ namespace CherryPie
             {
                 window = _nestedRingElementWindow;
                 _nestedRingElementWindow.NestedRingElement = nestedRingElement;
+            }
+
+            else if (element is ExtraElement extraElement)
+            {
+                window = _extraElementWindow;
+                _extraElementWindow.ExtraElement = extraElement;
             }
 
             if (window != null)

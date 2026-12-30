@@ -223,7 +223,34 @@ namespace CherryPie.Config
                         if (ImGui.Selectable(item.UserFriendlyName(), _selectedIndex == i, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, 24 * _scale)))
                         {
                             _selectedIndex = i;
-                            ShowEditItemWindow();
+                            if (item is not SpacerElement)
+                            {
+                                ShowEditItemWindow();
+                            }
+                        }
+
+                        if (ImGui.BeginPopupContextItem($"##ItemCtx_{i}"))
+                        {
+                            if (item is not SpacerElement && ImGui.MenuItem("Edit"))
+                            {
+                                _selectedIndex = i;
+                                ShowEditItemWindow();
+                            }
+
+                            if (ImGui.MenuItem("Duplicate"))
+                            {
+                                int dupIdx = Ring.DuplicateItem(i);
+                                if (dupIdx >= 0) _selectedIndex = dupIdx;
+                            }
+
+                            if (ImGui.MenuItem("Delete"))
+                            {
+                                Ring.RemoveItem(i);
+                                if (_selectedIndex == i) _selectedIndex = -1;
+                                else if (_selectedIndex > i) _selectedIndex--;
+                            }
+
+                            ImGui.EndPopup();
                         }
                     }
 
@@ -254,7 +281,7 @@ namespace CherryPie.Config
                     // quick action (Pie mode only)
                     if (showQuickCol && ImGui.TableSetColumnIndex(3))
                     {
-                        if (item is not NestedRingElement)
+                        if (item is not NestedRingElement && item is not SpacerElement)
                         {
                             ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8 * _scale);
 
@@ -284,26 +311,32 @@ namespace CherryPie.Config
                 ImGui.PopFont();
                 DrawHelper.SetTooltip("Add");
 
-                if (_selectedIndex >= 0)
+                if (_selectedIndex >= 0 && _selectedIndex < Ring.Items.Count)
                 {
-                    ImGui.PushFont(UiBuilder.IconFont);
-                    if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
+                    if (Ring.Items[_selectedIndex] is not SpacerElement)
                     {
-                        ShowEditItemWindow();
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
+                        {
+                            ShowEditItemWindow();
+                        }
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Edit");
+                    }
+
+                    ImGui.PushFont(UiBuilder.IconFont);
+                    if (ImGui.Button(FontAwesomeIcon.Copy.ToIconString()))
+                    {
+                        int dupIdx = Ring.DuplicateItem(_selectedIndex);
+                        if (dupIdx >= 0) _selectedIndex = dupIdx;
                     }
                     ImGui.PopFont();
-                    DrawHelper.SetTooltip("Edit");
+                    DrawHelper.SetTooltip("Duplicate");
 
                     ImGui.PushFont(UiBuilder.IconFont);
                     if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
                     {
-                        Ring.Items.RemoveAt(_selectedIndex);
-
-                        if (Ring.QuickActionIndex == _selectedIndex)
-                        {
-                            Ring.QuickActionIndex = -1;
-                        }
-
+                        Ring.RemoveItem(_selectedIndex);
                         _selectedIndex = -1;
                     }
                     ImGui.PopFont();
@@ -319,7 +352,7 @@ namespace CherryPie.Config
         {
             if (Ring == null) return;
 
-            ImGui.SetNextWindowSize(new(94 * _scale, 150 * _scale));
+            ImGui.SetNextWindowSize(new(166 * _scale, 198 * _scale));
 
             if (ImGui.BeginPopup("##CherryPie_Add_Item_Menu"))
             {
@@ -355,9 +388,19 @@ namespace CherryPie.Config
                     elementToAdd = new EmoteElement();
                 }
 
+                if (ImGui.Selectable("Mount / Minion / Waymark"))
+                {
+                    elementToAdd = new ExtraElement();
+                }
+
                 if (ImGui.Selectable("Nested Menu"))
                 {
                     elementToAdd = new NestedRingElement();
+                }
+
+                if (Ring.LayoutMode == RingLayoutMode.Grid && ImGui.Selectable("Spacer"))
+                {
+                    elementToAdd = new SpacerElement();
                 }
 
                 if (elementToAdd != null)
@@ -373,7 +416,14 @@ namespace CherryPie.Config
                         _selectedIndex = Ring.Items.Count - 1;
                     }
 
-                    ShowEditItemWindow();
+                    if (elementToAdd is not SpacerElement)
+                    {
+                        ShowEditItemWindow();
+                    }
+                    else
+                    {
+                        Settings.Save(Plugin.Settings);
+                    }
                 }
 
                 ImGui.EndPopup();

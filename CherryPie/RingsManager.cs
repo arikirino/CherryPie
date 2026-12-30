@@ -24,16 +24,33 @@ namespace CherryPie
         private Ring? _activeRing = null;
         private int _activeRingIndex = -1;
         private bool _skipNextClosedCheck = false;
+        private readonly Stack<Ring> _parentStack = new();
 
         private List<Ring> Rings => Plugin.Settings.Rings;
 
         public bool IsRingActive => _activeRing is { IsActive: true } || (_activeRing != null && !_activeRing.IsClosed());
+        public Ring? CurrentParentRing => _parentStack.Count > 0 ? _parentStack.Peek() : null;
 
-        public void ForceRing(Ring ring)
+        public void ForceRing(Ring ring, Ring? parent = null)
         {
+            if (parent != null && parent != ring)
+            {
+                _parentStack.Push(parent);
+            }
             _activeRing = ring;
             _activeRingIndex = Rings.IndexOf(ring);
             _skipNextClosedCheck = true;
+        }
+
+        public bool GoBackToParent(System.Numerics.Vector2? keepCenter, KeyBind? keybind)
+        {
+            if (_parentStack.Count == 0) return false;
+
+            Ring parent = _parentStack.Pop();
+            parent.SetTemporalKeybind(keybind);
+            parent.SetForcedCenter(keepCenter);
+            ForceRing(parent, parent: null);
+            return true;
         }
 
         public void Update()
@@ -44,6 +61,7 @@ namespace CherryPie
             {
                 _activeRing = null;
                 _activeRingIndex = -1;
+                _parentStack.Clear();
                 clearTmpKeyBinds = true;
             }
             _skipNextClosedCheck = false;
