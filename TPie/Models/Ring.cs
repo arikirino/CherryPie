@@ -759,7 +759,6 @@ namespace TPie.Models
                 if (nestedRing.KeepCenter && _center.HasValue)
                 {
                     ring._forcedCenter = _center;
-                    CursorHelper.SetCursorPosition(_center.Value);
                 }
             }
 

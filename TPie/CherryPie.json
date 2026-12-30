@@ -8,5 +8,5 @@
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.3.0.0\n- Added Appearance tab with full Font customization (Expressway, Dalamud default, any installed Windows font, or custom .ttf/.otf file, sizes 10-40, text & outline colors/thickness).\n- Added Grid menu background customization (RGBA background color, border color/opacity/ring-tint, border thickness, rounding, outer padding, drop shadow, and optional custom background image).\n- Fixed Ring Settings window sizing so labels and checkboxes no longer clip.\n\n# 1.2.0.0\n- Added one-click Import from TPie (Merge Rings or Replace All) in Settings -> Rings, auto-detecting TPie's Settings.json."
+  "Changelog": "# 1.3.1.0\n- Opening a nested ring no longer moves the cursor.\n\n# 1.3.0.0\n- Added Appearance tab with full Font customization (Expressway, Dalamud default, any installed Windows font, or custom .ttf/.otf file, sizes 10-40, text & outline colors/thickness).\n- Added Grid menu background customization (RGBA background color, border color/opacity/ring-tint, border thickness, rounding, outer padding, drop shadow, and optional custom background image).\n- Fixed Ring Settings window sizing so labels and checkboxes no longer clip."
 }
