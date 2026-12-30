@@ -2,12 +2,12 @@
   "Name": "Cherry Pie",
   "InternalName": "CherryPie",
   "Author": "ari (forked from Tischel's TPie)",
-  "Punchline": "Fork of TPie with grid hotbars, redesigned UI, and much better performance.",
+  "Punchline": "Customizable radial/grid hotbars with more QoL!",
   "Description": "A fork of Tischel's TPie with a big performance overhaul, a new floating Grid (Dropdown) layout, redesigned settings with drag-to-reorder and custom fonts/styling, slash-command autocomplete, multiline macros, smoother animations, and one-click TPie import. Lets you summon radial or grid hotbars for Actions, Items, Gear Sets, Macros, Emotes, Commands, and nested menus.",
   "RepoUrl": "https://github.com/arikirino/CherryPie",
   "IconUrl": "https://raw.githubusercontent.com/arikirino/CherryPie/master/CherryPie/Media/icon.png",
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.7.2.0\n- Added new Cherry Pie icon matching the Vesper/suite theme.\n\n# 1.7.1.0\n- Detached project structure and internal namespaces from TPie so Cherry Pie is fully standalone (TPie ring/settings import still supported).\n\n# 1.7.0.0\n- Added 'Apply text setting to all in menu' button under Draw Text / Only When Hovered (also supported on Nested Menu buttons).\n\n# 1.6.3.0\n- Fixed button text flashing at full opacity for 1 frame on open/close (text & cooldowns now fade smoothly in lockstep with icons/backdrop).\n- Fixed double right-clicking a menu so Menu Settings opens right beside it without moving the menu."
+  "Changelog": "# 1.7.3.0\n- Added rounded corners to highlighted/selected items and click flash.\n- Updated plugin punchline description.\n\n# 1.7.2.0\n- Added new Cherry Pie icon matching the Vesper/suite theme.\n\n# 1.7.1.0\n- Detached project structure and internal namespaces from TPie so Cherry Pie is fully standalone (TPie ring/settings import still supported).\n\n# 1.7.0.0\n- Added 'Apply text setting to all in menu' button under Draw Text / Only When Hovered (also supported on Nested Menu buttons).\n\n# 1.6.3.0\n- Fixed button text flashing at full opacity for 1 frame on open/close (text & cooldowns now fade smoothly in lockstep with icons/backdrop).\n- Fixed double right-clicking a menu so Menu Settings opens right beside it without moving the menu."
 }

@@ -25,7 +25,8 @@ namespace CherryPie.Models.Elements
                 float offset = (Border.Thickness + 4) * scale;
                 Vector2 borderSize = new Vector2(size.X + offset, size.Y + offset);
                 Vector2 borderPos = position - borderSize / 2;
-                drawList.AddRectFilled(borderPos, borderPos + borderSize, color, Border.Radius * scale);
+                float highlightRadius = MathF.Max(Border.Radius * scale + offset * 0.5f, MathF.Min(size.X, size.Y) * 0.16f);
+                drawList.AddRectFilled(borderPos, borderPos + borderSize, color, highlightRadius);
             }
 
             position = position - size / 2f;

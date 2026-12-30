@@ -846,11 +846,12 @@ namespace CherryPie.Models
                     {
                         Vector2 half = (ItemSize * finalScale) * 0.5f;
                         uint flashCol = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, clickFlashAlpha));
+                        float flashRadius = MathF.Max(_validItems[i].Border.Radius * finalScale, MathF.Min(ItemSize.X, ItemSize.Y) * finalScale * 0.14f);
                         drawList.AddRectFilled(
                             _itemPositions[i] - half,
                             _itemPositions[i] + half,
                             flashCol,
-                            _validItems[i].Border.Radius * finalScale
+                            flashRadius
                         );
                     }
                 }
