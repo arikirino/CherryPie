@@ -20,7 +20,7 @@ namespace CherryPie.Models.Elements
         {
             size = size * scale;
 
-            if (selected)
+            if (selected && (color & 0xFF000000u) != 0)
             {
                 float offset = (Border.Thickness + 4) * scale;
                 Vector2 borderSize = new Vector2(size.X + offset, size.Y + offset);

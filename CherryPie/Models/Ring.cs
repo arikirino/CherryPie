@@ -550,7 +550,7 @@ namespace CherryPie.Models
             {
                 bool isDragged = Previewing && i == _previewDragIndex;
                 bool selected =
-                    DrawSelectionBackground && !Previewing &&
+                    !Previewing &&
                     _animState == AnimationState.Opened && i == _selectedIndex;
 
                 float targetHoverScale = isDragged ? 1.15f : 1f;
@@ -564,16 +564,17 @@ namespace CherryPie.Models
 
                 _currentItemScales[i] = EasingHelper.Damp(_currentItemScales[i], targetHoverScale, 18f, dt);
                 float finalScale = Math.Max(0.01f, _currentItemScales[i] * _itemsAnimScales[i]);
+                uint selectionColor = (DrawSelectionBackground || isDragged) ? _baseColor : 0u;
 
-                _validItems[i].Draw(itemPositions[i], ItemSize, finalScale, selected || isDragged, _baseColor, _itemsAlpha[i], ShowTooltips, drawList);
+                _validItems[i].Draw(itemPositions[i], ItemSize, finalScale, selected || isDragged, selectionColor, _itemsAlpha[i], ShowTooltips, drawList);
             }
 
             // quick action
             if (QuickActionElement != null)
             {
-                _quickActionSelected = DrawSelectionBackground && _selectedIndex == -1 && !Previewing && distanceToCenter <= ItemSize.Y * 2;
+                _quickActionSelected = _selectedIndex == -1 && !Previewing && distanceToCenter <= ItemSize.Y * 2;
                 float alpha = _itemsAlpha.Length > 0 ? _itemsAlpha[0] : 1f;
-                uint selectionColor = alpha >= 1f ? _baseColor : 0;
+                uint selectionColor = DrawSelectionBackground && alpha >= 1f ? _baseColor : 0u;
                 float scale = !Previewing && Plugin.Settings.AnimateIconSizes && itemScales.Length > 0 && _quickActionSelected ? hoverMax : 1f;
 
                 QuickActionElement.Draw(center, ItemSize, scale, _quickActionSelected, selectionColor, alpha, ShowTooltips, drawList);
@@ -831,12 +832,13 @@ namespace CherryPie.Models
                     float alpha = _itemsAlpha.Length > i ? _itemsAlpha[i] : panelAlpha;
                     float finalScale = Math.Max(0.01f, _currentItemScales[i] * animScale * clickScaleMul);
 
+                    uint selectionColor = (DrawSelectionBackground || isDragged) ? _baseColor : 0u;
                     _validItems[i].Draw(
                         _itemPositions[i],
                         ItemSize,
                         finalScale,
-                        (DrawSelectionBackground && selected) || isDragged,
-                        _baseColor,
+                        selected || isDragged,
+                        selectionColor,
                         alpha,
                         ShowTooltips && !Previewing,
                         drawList
