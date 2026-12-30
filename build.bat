@@ -1,15 +1,15 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-dotnet build TPie\TPie.csproj -c Release
+dotnet build CherryPie\CherryPie.csproj -c Release
 if errorlevel 1 (
     echo Build failed.
     exit /b 1
 )
-copy /y "TPie\bin\Release\CherryPie.dll" "CherryPie.dll" >nul
-copy /y "TPie\bin\Release\CherryPie.json" "CherryPie.json" >nul
-copy /y "TPie\bin\Release\CherryPie.deps.json" "CherryPie.deps.json" >nul
-xcopy /y /i /q "TPie\bin\Release\Media" "Media" >nul
+copy /y "CherryPie\bin\Release\CherryPie.dll" "CherryPie.dll" >nul
+copy /y "CherryPie\bin\Release\CherryPie.json" "CherryPie.json" >nul
+copy /y "CherryPie\bin\Release\CherryPie.deps.json" "CherryPie.deps.json" >nul
+xcopy /y /i /q "CherryPie\bin\Release\Media" "Media" >nul
 echo.
 echo Build succeeded! Output is in:
 echo   %~dp0CherryPie.dll

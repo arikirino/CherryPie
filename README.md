@@ -1,6 +1,6 @@
 # Cherry Pie
 
-A performance-focused Final Fantasy XIV Dalamud plugin for customizable radial and grid hotbars, forked from [Tischel's TPie](https://github.com/Tischel/TPie).
+A fast, customizable radial and grid hotbar plugin for Final Fantasy XIV (Dalamud).
 
 ## Install in Dalamud
 1. In-game, run `/xlsettings` and open the **Experimental** tab.
@@ -30,3 +30,6 @@ build.bat
 ```
 
 Then point **Dalamud Settings > Experimental > Dev Plugin Locations** to `CherryPie.dll`.
+
+## Credits
+Originally based on [TPie](https://github.com/Tischel/TPie) by Tischel, licensed under GNU AGPL-3.0.

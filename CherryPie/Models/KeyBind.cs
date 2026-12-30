@@ -1,0 +1,175 @@
+using Dalamud.Game.ClientState.Objects.SubKinds;
+using Dalamud.Bindings.ImGui;
+using System.Collections.Generic;
+using System.Linq;
+using CherryPie.Helpers;
+
+namespace CherryPie.Models
+{
+    public class KeyBind
+    {
+        public int Key;
+        public bool Ctrl;
+        public bool Alt;
+        public bool Shift;
+
+        public bool Toggle = false;
+
+        public HashSet<uint> Jobs;
+        public bool IsGlobal => Jobs.Count == 0 || Jobs.Count == JobsHelper.JobNames.Count;
+
+        private bool _waitingForRelease;
+        private bool _active;
+
+        public KeyBind(int key, bool ctrl = false, bool alt = false, bool shift = false)
+        {
+            Ctrl = ctrl;
+            Alt = alt;
+            Shift = shift;
+            Key = key;
+            Jobs = new HashSet<uint>();
+        }
+
+        public override string ToString()
+        {
+            string ctrl = Ctrl ? "Ctrl + " : "";
+            string alt = Alt ? "Alt + " : "";
+            string shift = Shift ? "Shift + " : "";
+            string key = ((Keys)Key).ToString();
+
+            return ctrl + alt + shift + key;
+        }
+
+        public string Description()
+        {
+            string toggleStringPrefix = Toggle ? "[" : "";
+            string toggleStringSufix = Toggle ? "]" : "";
+            string jobsString = "";
+
+            if (Jobs.Count > 0)
+            {
+                List<string> sortedJobs = Jobs.Select(jobId => JobsHelper.JobNames[jobId]).ToList();
+                sortedJobs.Sort();
+                jobsString = " (" + string.Join(", ", sortedJobs.ToArray()) + ")";
+            }
+
+            return toggleStringPrefix + ToString() + toggleStringSufix + jobsString;
+        }
+
+        public bool IsActive()
+        {
+            if (Key == 0) return false;
+
+            // Fast-path: 99.9% of frames the bound key is NOT pressed.
+            // Bail before touching Chat.IsInputTextActive, ImGui.GetIO(), or ObjectTable.
+            if (!KeyboardHelper.Instance.IsKeyPressed(Key))
+            {
+                if (Toggle)
+                {
+                    _waitingForRelease = false;
+                    return _active;
+                }
+                return false;
+            }
+
+            ImGuiIOPtr io = ImGui.GetIO();
+            if (Chat.IsInputTextActive || io.WantTextInput)
+            {
+                return Toggle && _active;
+            }
+
+            bool active = (Ctrl == io.KeyCtrl) && (Alt == io.KeyAlt) && (Shift == io.KeyShift);
+
+            // check job only if job-restricted
+            if (active && Jobs.Count > 0)
+            {
+                IPlayerCharacter? player = Plugin.ObjectTable.LocalPlayer;
+                if (player != null)
+                {
+                    active = Jobs.Contains(player.ClassJob.RowId);
+                }
+            }
+
+            // block keybind for the game?
+            if (active && !Plugin.Settings.KeybindPassthrough)
+            {
+                try
+                {
+                    Plugin.KeyState[Key] = false;
+                }
+                catch { }
+            }
+
+            if (Toggle)
+            {
+                if (active && !_waitingForRelease)
+                {
+                    _active = !_active;
+                    _waitingForRelease = true;
+                }
+                else if (!active)
+                {
+                    _waitingForRelease = false;
+                }
+
+                return _active;
+            }
+
+            return active;
+        }
+
+        public void Deactivate()
+        {
+            _active = false;
+            _waitingForRelease = false;
+        }
+
+        public bool Draw(string id, float width)
+        {
+            ImGuiIOPtr io = ImGui.GetIO();
+            string dispKey = ToString();
+
+            ImGui.PushItemWidth(width);
+            ImGui.InputText($"##{id}_Keybind", ref dispKey, 200, ImGuiInputTextFlags.ReadOnly);
+            DrawHelper.SetTooltip("Backspace to clear");
+
+            if (ImGui.IsItemActive())
+            {
+                if (KeyboardHelper.Instance?.IsKeyPressed((int)Keys.Back) == true)
+                {
+                    Reset();
+                }
+                else
+                {
+                    int keyPressed = KeyboardHelper.Instance?.GetKeyPressed() ?? 0;
+                    if (keyPressed > 0)
+                    {
+                        Ctrl = io.KeyCtrl;
+                        Alt = io.KeyAlt;
+                        Shift = io.KeyShift;
+                        Key = keyPressed;
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        public void Reset()
+        {
+            Key = 0;
+            Ctrl = false;
+            Alt = false;
+            Shift = false;
+        }
+
+        public bool Equals(KeyBind bind)
+        {
+            return Key == bind.Key &&
+                   Ctrl == bind.Ctrl &&
+                   Alt == bind.Alt &&
+                   Shift == bind.Shift;
+        }
+    }
+}
