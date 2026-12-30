@@ -3,6 +3,7 @@ using Dalamud.Bindings.ImGui;
 using Lumina.Excel;
 using Lumina.Excel.Sheets;
 using Newtonsoft.Json;
+using System;
 using System.Numerics;
 using System.Reflection;
 using TPie.Helpers;
@@ -87,16 +88,18 @@ namespace TPie.Models.Elements
             if (Plugin.Settings.ShowCooldowns)
             {
                 CooldownInfo info = CooldownHelper.GetCooldownInfo(ActionType.Action, ActionID);
-                DrawHelper.DrawCooldown(ActionType.Action, in info, position, size, scale, drawList);
+                DrawHelper.DrawCooldown(ActionType.Action, in info, position, size, scale, drawList, alpha);
 
-                if (info.MaxCharges > 1)
+                if (info.MaxCharges > 1 && alpha > 0.01f)
                 {
                     string text = DrawHelper.GetCachedIntString(info.Charges);
                     Vector2 textPos = position + (size / 2f) - new Vector2(4 * scale, 6 * scale);
 
-                    uint redColor = 0xFF0149C6;
-                    uint fillColor = info.Charges == 0 ? redColor : 0xFFFFFFFF;
-                    uint outlineColor = info.Charges == 0 ? 0xFFFFFFFF : redColor;
+                    uint aByte = (uint)(Math.Clamp(alpha, 0f, 1f) * 255f + 0.5f) << 24;
+                    uint redColor = aByte | 0x000149C6u;
+                    uint whiteColor = aByte | 0x00FFFFFFu;
+                    uint fillColor = info.Charges == 0 ? redColor : whiteColor;
+                    uint outlineColor = info.Charges == 0 ? whiteColor : redColor;
                     DrawHelper.DrawOutlinedText(text, textPos, true, scale, fillColor, outlineColor, drawList);
                 }
             }

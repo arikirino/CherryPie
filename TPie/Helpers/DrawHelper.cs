@@ -48,10 +48,13 @@ namespace TPie.Helpers
             drawList.AddImage(texture.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
         }
 
-        public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, ImDrawListPtr drawList, int? thicknessOverride = null)
+        public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, ImDrawListPtr drawList, int? thicknessOverride = null, float alpha = 1f)
         {
-            uint textColor = ImGui.ColorConvertFloat4ToU32(Plugin.Settings.TextColor);
-            uint outlineColor = ImGui.ColorConvertFloat4ToU32(Plugin.Settings.TextOutlineColor);
+            if (alpha <= 0.01f) return;
+            Vector4 tc = Plugin.Settings.TextColor;
+            Vector4 oc = Plugin.Settings.TextOutlineColor;
+            uint textColor = ColorToU32(tc.X, tc.Y, tc.Z, tc.W * alpha);
+            uint outlineColor = ColorToU32(oc.X, oc.Y, oc.Z, oc.W * alpha);
             int thickness = thicknessOverride ?? Math.Clamp(Plugin.Settings.TextOutlineThickness, 0, 3);
             DrawOutlinedText(text, pos, centered, scale, textColor, outlineColor, drawList, thickness);
         }
@@ -124,22 +127,21 @@ namespace TPie.Helpers
             drawList.AddText(pos, color, text);
         }
 
-        public static void DrawCooldown(ActionType type, uint id, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList)
+        public static void DrawCooldown(ActionType type, uint id, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList, float alpha = 1f)
         {
-            DrawCooldown(type, CooldownHelper.GetCooldownInfo(type, id), position, size, scale, drawList);
+            DrawCooldown(type, CooldownHelper.GetCooldownInfo(type, id), position, size, scale, drawList, alpha);
         }
 
-        public static void DrawCooldown(ActionType type, in CooldownInfo info, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList)
+        public static void DrawCooldown(ActionType type, in CooldownInfo info, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList, float alpha = 1f)
         {
-            if (!info.IsOnCooldown) return;
+            if (!info.IsOnCooldown || alpha <= 0.01f) return;
 
             float completion = 1f - (info.Elapsed / info.Total);
             float endAngle = (float)Math.PI * 2f * -completion;
             float offset = (float)Math.PI / 2f;
 
-            uint color = (type == ActionType.Action && info.MaxCharges > 1 && info.Charges > 0)
-                ? 0x66000000u
-                : 0xCC000000u;
+            float baseAlpha = (type == ActionType.Action && info.MaxCharges > 1 && info.Charges > 0) ? 0.4f : 0.8f;
+            uint color = ColorToU32(0f, 0f, 0f, baseAlpha * alpha);
 
             ImGui.PushClipRect(position - size / 2f, position + size / 2f, false);
             drawList.PathArcTo(position, size.X / 2f, endAngle - offset, -offset, 32);
@@ -147,7 +149,7 @@ namespace TPie.Helpers
             ImGui.PopClipRect();
 
             int remaining = (int)Math.Truncate(info.Total - info.Elapsed);
-            DrawOutlinedText(GetCachedIntString(remaining), position, true, scale, drawList);
+            DrawOutlinedText(GetCachedIntString(remaining), position, true, scale, drawList, null, alpha);
         }
 
         public static void PushAccentColors()

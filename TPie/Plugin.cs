@@ -226,17 +226,28 @@ namespace TPie
 
         public static void ShowRingSettingsWindowInCursor(Ring ring)
         {
-            Vector2 margin = new Vector2(20 * ImGuiHelpers.GlobalScale);
-            Vector2 windowSize = (_ringSettingsWindow.Size ?? Vector2.Zero) * ImGuiHelpers.GlobalScale;
-            Vector2 cursor = ImGui.GetMousePos();
-            Vector2 windowPos = new Vector2(cursor.X - ring.Radius - margin.X - windowSize.X, cursor.Y - windowSize.Y / 2f);
+            float margin = 20f * ImGuiHelpers.GlobalScale;
+            float halfW = ring.GetPreviewHalfWidth();
+            Vector2 menuCenter = ring.CurrentRenderedCenter != Vector2.Zero ? ring.CurrentRenderedCenter : ImGui.GetMousePos();
+            Vector2 windowSize = _ringSettingsWindow.LastWindowSize;
+            Vector2 screenSize = ImGui.GetMainViewport().Size;
 
-            ShowRingSettingsWindow(windowPos, ring);
+            float leftX = menuCenter.X - halfW - margin - windowSize.X;
+            bool previewOnLeft = leftX < 8f;
+            float posX = previewOnLeft
+                ? MathF.Min(screenSize.X - windowSize.X - 8f, menuCenter.X + halfW + margin)
+                : leftX;
+            float posY = Math.Clamp(menuCenter.Y - windowSize.Y * 0.5f, 8f, MathF.Max(8f, screenSize.Y - windowSize.Y - 8f));
+            float previewOffsetY = menuCenter.Y - (posY + windowSize.Y * 0.5f);
+
+            _ringSettingsWindow.SetPreviewPlacement(previewOnLeft, previewOffsetY);
+            ShowRingSettingsWindow(new Vector2(posX, posY), ring);
         }
 
         public static void ShowRingSettingsWindow(Vector2 position, Ring ring)
         {
             _ringSettingsWindow.Position = position;
+            _ringSettingsWindow.PositionCondition = ImGuiCond.Appearing;
             _ringSettingsWindow.Ring = ring;
             _ringSettingsWindow.IsOpen = true;
         }

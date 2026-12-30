@@ -8,5 +8,5 @@
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.6.2.0\n- Hidden the Quick Action column in Menu Settings when using Grid mode (and ensured all items appear in the grid).\n\n# 1.6.1.0\n- Fixed keybind detection when Keybind Passthrough was disabled."
+  "Changelog": "# 1.6.3.0\n- Fixed button text flashing at full opacity for 1 frame on open/close (text & cooldowns now fade smoothly in lockstep with icons/backdrop).\n- Fixed double right-clicking a menu so Menu Settings opens right beside it without moving the menu.\n\n# 1.6.2.0\n- Hidden the Quick Action column in Menu Settings when using Grid mode."
 }

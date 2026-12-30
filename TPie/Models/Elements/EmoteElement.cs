@@ -53,7 +53,7 @@ namespace TPie.Models.Elements
 
             if (!DrawTextOnlyWhenSelected || (DrawTextOnlyWhenSelected && selected))
             {
-                DrawHelper.DrawOutlinedText($"{Name}", position, true, scale, drawList);
+                DrawHelper.DrawOutlinedText(Name, position, true, scale, drawList, null, alpha);
             }
         }
     }

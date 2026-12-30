@@ -70,6 +70,21 @@ namespace TPie.Models
         }
 
         public bool Previewing { get; private set; } = false;
+        public Vector2 CurrentRenderedCenter { get; private set; } = Vector2.Zero;
+
+        public float GetPreviewHalfWidth()
+        {
+            if (LayoutMode == RingLayoutMode.Grid)
+            {
+                int itemCount = Math.Max(1, _validItems.Count > 0 ? _validItems.Count : Items.Count);
+                int cols = Math.Clamp(GridColumns, 1, itemCount);
+                float pad = Math.Clamp(GridPadding, 0f, 32f);
+                float outerPad = Math.Clamp(Plugin.Settings.GridOuterPadding, 0f, 32f);
+                return (outerPad * 2f + cols * ItemSize.X + (cols - 1) * pad) * 0.5f;
+            }
+
+            return Radius;
+        }
 
         public bool IsActive { get; private set; } = false;
         public bool HasInventoryItems { get; private set; } = false;
@@ -340,6 +355,7 @@ namespace TPie.Models
 
             int count = _validItems.Count;
             Vector2 center = _center!.Value;
+            CurrentRenderedCenter = center;
             Vector2 margin = new Vector2(400, 400);
             Vector2 radius = new Vector2(Radius);
             Vector2 pos = ValidatedPosition(center - radius - margin);
@@ -580,6 +596,7 @@ namespace TPie.Models
 
             panelPos.X = Math.Clamp(panelPos.X, hoverMargin + 4f, Math.Max(hoverMargin + 4f, screenSize.X - panelW - hoverMargin - 4f));
             panelPos.Y = Math.Clamp(panelPos.Y, hoverMargin + 4f, Math.Max(hoverMargin + 4f, screenSize.Y - panelH - hoverMargin - 4f));
+            CurrentRenderedCenter = panelPos + new Vector2(panelW * 0.5f, panelH * 0.5f);
 
             float rawP = (float)Math.Clamp(_animProgress, 0.0, 1.0);
             float easedP = _animating ? EasingHelper.Ease(rawP, Plugin.Settings.AnimationEasing) : (_animState == AnimationState.Opened ? 1f : 0f);

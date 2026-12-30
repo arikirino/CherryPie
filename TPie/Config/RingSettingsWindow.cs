@@ -31,11 +31,20 @@ namespace TPie.Config
 
         private int _selectedIndex = -1;
         private int _draggedItemIndex = -1;
+        private bool _previewOnLeft = false;
+        private float _previewOffsetY = 0f;
         private float _scale => ImGuiHelpers.GlobalScale;
         private static readonly string[] _layoutNames = { "Pie (Radial)", "Grid (Dropdown)" };
 
         private Vector2 _windowPos = Vector2.Zero;
-        private Vector2 ItemWindowPos => _windowPos + new Vector2(450 * _scale, 0);
+        public Vector2 LastWindowSize { get; private set; } = new Vector2(480, 580);
+        private Vector2 ItemWindowPos => _windowPos + new Vector2(LastWindowSize.X + 10 * _scale, 0);
+
+        public void SetPreviewPlacement(bool previewOnLeft, float previewOffsetY)
+        {
+            _previewOnLeft = previewOnLeft;
+            _previewOffsetY = previewOffsetY;
+        }
 
         public RingSettingsWindow(string name) : base(name)
         {
@@ -72,13 +81,15 @@ namespace TPie.Config
 
             _windowPos = ImGui.GetWindowPos();
 
-            // ring preview
-            Vector2 margin = new Vector2(20 * _scale);
+            // ring preview (stays anchored right beside Menu Settings without jumping)
+            float marginX = 20f * _scale;
             Vector2 winSize = ImGui.GetWindowSize();
-            float previewOffsetX = Ring.LayoutMode == RingLayoutMode.Grid
-                ? MathF.Max(120f, (Math.Clamp(Ring.GridColumns, 1, Math.Max(1, Ring.Items.Count)) * (Ring.ItemSize.X + Ring.GridPadding)) * 0.5f + 24f)
-                : Ring.Radius;
-            Vector2 ringCenter = _windowPos + new Vector2(winSize.X + previewOffsetX + margin.X, winSize.Y / 2f);
+            LastWindowSize = winSize;
+            float halfW = Ring.GetPreviewHalfWidth();
+            float previewX = _previewOnLeft
+                ? _windowPos.X - marginX - halfW
+                : _windowPos.X + winSize.X + marginX + halfW;
+            Vector2 ringCenter = new Vector2(previewX, _windowPos.Y + winSize.Y * 0.5f + _previewOffsetY);
             Ring.Preview(ringCenter);
 
             // info (auto-sized, zero scrollbar)
@@ -431,6 +442,8 @@ namespace TPie.Config
         {
             Ring = null;
             _selectedIndex = -1;
+            _previewOnLeft = false;
+            _previewOffsetY = 0f;
 
             Settings.Save(Plugin.Settings);
         }

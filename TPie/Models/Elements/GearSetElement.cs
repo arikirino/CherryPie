@@ -84,9 +84,9 @@ namespace TPie.Models.Elements
             if (!DrawTextOnlyWhenSelected || (DrawTextOnlyWhenSelected && selected))
             {
                 size = size * scale;
-                string text = UseID ? $"{GearSetID}" : $"{GearSetName}";
+                string text = UseID ? DrawHelper.GetCachedIntString((int)GearSetID) : GearSetName;
                 Vector2 textPos = UseID ? position + (size / 2f) - new Vector2(2 * scale) : position;
-                DrawHelper.DrawOutlinedText(text, textPos, true, scale, drawList);
+                DrawHelper.DrawOutlinedText(text, textPos, true, scale, drawList, null, alpha);
             }
         }
     }

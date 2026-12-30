@@ -65,13 +65,13 @@ namespace TPie.Models.Elements
             // count
             if (Plugin.Settings.ShowRemainingItemCount && item.Count > 1)
             {
-                DrawHelper.DrawOutlinedText(DrawHelper.GetCachedIntString((int)item.Count), position + size / 2 - new Vector2(2 * scale), true, scale, drawList);
+                DrawHelper.DrawOutlinedText(DrawHelper.GetCachedIntString((int)item.Count), position + size / 2 - new Vector2(2 * scale), true, scale, drawList, null, alpha);
             }
 
             // cooldown
             if (Plugin.Settings.ShowCooldowns)
             {
-                DrawHelper.DrawCooldown(item.IsKey ? ActionType.EventItem : ActionType.Item, ItemID, position, size, scale, drawList);
+                DrawHelper.DrawCooldown(item.IsKey ? ActionType.EventItem : ActionType.Item, ItemID, position, size, scale, drawList, alpha);
             }
         }
     }

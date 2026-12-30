@@ -53,7 +53,7 @@ namespace TPie.Models.Elements
             // name
             if (DrawText)
             {
-                DrawHelper.DrawOutlinedText($"{RingName}", position, true, scale, drawList);
+                DrawHelper.DrawOutlinedText(RingName, position, true, scale, drawList, null, alpha);
             }
         }
     }
