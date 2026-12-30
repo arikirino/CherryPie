@@ -1,6 +1,6 @@
 # Cherry Pie
 
-A fork of [Tischel's TPie](https://github.com/Tischel/TPie) with a full performance pass, a new floating **Grid (Dropdown)** layout, a redesigned Menus & Appearance UI (drag-to-reorder, custom fonts/styling, hover-only text), slash-command autocomplete, multiline macros, smoother animations, and one-click TPie import. Lets you summon customizable radial and grid hotbars in Final Fantasy XIV (Dalamud) for Actions, Items, Gear Sets, Macros, Emotes, Commands, and nested menus.
+A handy tool to create and summon customizable radial OR grid hotbars for various actions, items, gear sets, macros, emotes, commands and more! Also a fork of [Tischel's TPie](https://github.com/Tischel/TPie) with a full performance pass, redesigned UI, slash-command autocomplete, multiline macros, smoother animations, and one-click TPie import.
 
 ## What's changed from TPie (TL;DR)
 - **Performance overhaul:** Zero idle P/Invoke overhead, lazy game-sheet loading, async config saves, and fewer draw calls.
