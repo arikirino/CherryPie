@@ -1,6 +1,4 @@
-﻿using Dalamud.Logging;
-using System.Collections.Generic;
-using TPie.Config;
+﻿using System.Collections.Generic;
 using TPie.Helpers;
 using TPie.Models;
 
@@ -8,17 +6,33 @@ namespace TPie
 {
     public class RingsManager
     {
+        private static readonly string[] _ringIds = BuildRingIds(64);
+
+        private static string[] BuildRingIds(int count)
+        {
+            string[] ids = new string[count];
+            for (int i = 0; i < count; i++)
+            {
+                ids[i] = $"ring_{i}";
+            }
+            return ids;
+        }
+
+        private static string GetRingId(int index) =>
+            (uint)index < (uint)_ringIds.Length ? _ringIds[index] : $"ring_{index}";
+
         private Ring? _activeRing = null;
-        private int _activeRingIndex = 0;
+        private int _activeRingIndex = -1;
         private bool _skipNextClosedCheck = false;
 
         private List<Ring> Rings => Plugin.Settings.Rings;
 
-        public bool IsRingActive => _activeRing is { IsActive: true } || _activeRing?.IsClosed() == false;
+        public bool IsRingActive => _activeRing is { IsActive: true } || (_activeRing != null && !_activeRing.IsClosed());
 
         public void ForceRing(Ring ring)
         {
             _activeRing = ring;
+            _activeRingIndex = Rings.IndexOf(ring);
             _skipNextClosedCheck = true;
         }
 
@@ -26,9 +40,10 @@ namespace TPie
         {
             bool clearTmpKeyBinds = false;
 
-            if (!_skipNextClosedCheck && _activeRing?.IsClosed() == true)
+            if (!_skipNextClosedCheck && _activeRing != null && _activeRing.IsClosed())
             {
                 _activeRing = null;
+                _activeRingIndex = -1;
                 clearTmpKeyBinds = true;
             }
             _skipNextClosedCheck = false;
@@ -48,36 +63,60 @@ namespace TPie
                 }
             }
 
-            for (int i = 0; i < Rings.Count; i++)
+            List<Ring> rings = Rings;
+            int count = rings.Count;
+
+            // Fast idle path: when a ring is already active and we don't need to clear temp binds,
+            // we don't need to loop over every other closed ring.
+            if (_activeRing != null && !clearTmpKeyBinds)
             {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Ring ring = rings[i];
                 if (clearTmpKeyBinds)
                 {
-                    Rings[i].SetTemporalKeybind(null);
+                    ring.SetTemporalKeybind(null);
                 }
 
-                if (_activeRing == null && Rings[i].Update())
+                if (_activeRing == null)
                 {
-                    _activeRing = Rings[i];
-                    _activeRingIndex = i;
-                    break;
+                    // Skip completely unbound, non-previewing rings without entering Ring.Update()
+                    if (!ring.Previewing && ring.KeyBind.Key == 0)
+                    {
+                        continue;
+                    }
+
+                    if (ring.Update())
+                    {
+                        _activeRing = ring;
+                        _activeRingIndex = i;
+                        if (!clearTmpKeyBinds) break;
+                    }
                 }
-                else if (Rings[i] != _activeRing)
+                else if (ring != _activeRing && !ring.IsClosed())
                 {
-                    Rings[i].ForceClose();
+                    ring.ForceClose();
                 }
             }
         }
 
         public void Draw()
         {
-            _activeRing?.Draw($"ring_{_activeRingIndex}");
+            if (_activeRing != null)
+            {
+                _activeRing.Draw(GetRingId(_activeRingIndex >= 0 ? _activeRingIndex : 0));
+            }
 
-            for (int i = 0; i < Rings.Count; i++)
+            List<Ring> rings = Rings;
+            for (int i = 0; i < rings.Count; i++)
             {
                 if (_activeRingIndex == i) continue;
-                if (!Rings[i].Previewing) continue;
+                if (!rings[i].Previewing) continue;
 
-                Rings[i].Draw($"ring_{i}");
+                rings[i].Draw(GetRingId(i));
             }
         }
     }

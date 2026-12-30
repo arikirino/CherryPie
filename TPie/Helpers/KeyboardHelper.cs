@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 
 namespace TPie.Helpers
 {
@@ -9,71 +8,38 @@ namespace TPie.Helpers
         #region singleton
         private KeyboardHelper()
         {
-            _keyStates = new byte[256];
         }
 
         public static void Initialize() { Instance = new KeyboardHelper(); }
 
         public static KeyboardHelper Instance { get; private set; } = null!;
 
-        ~KeyboardHelper()
-        {
-            Dispose(false);
-        }
-
         public void Dispose()
         {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected void Dispose(bool disposing)
-        {
-            if (!disposing)
-            {
-                return;
-            }
-
             Instance = null!;
         }
         #endregion
 
-        public void Update()
-        {
-            _isGameFocused = CheckGameFocused();
-            if (_isGameFocused)
-            {
-                GetKeyboardState(_keyStates);
-            }
-        }
-
+        // Zero-cost: Dalamud's IKeyState already polls keyboard state natively every frame.
         public bool IsKeyPressed(int key)
         {
-            if (!_isGameFocused || (uint)key >= 256) return false;
+            if ((uint)key >= 256) return false;
+            if (key != (int)Keys.Back && !_supportedKeyLookup[key]) return false;
 
-            if (key != (int)Keys.Back && !_supportedKeyLookup[key])
-            {
-                return false;
-            }
-
-            return _keyStates[key] > 1;
+            return Plugin.KeyState[key];
         }
 
         public bool IsEscapePressed()
         {
-            if (!_isGameFocused) return false;
-
-            return _keyStates[(int)Keys.Escape] > 1;
+            return Plugin.KeyState[(int)Keys.Escape];
         }
 
         public int GetKeyPressed()
         {
-            if (!_isGameFocused) return 0;
-
             for (int i = 0; i < _supportedKeys.Count; i++)
             {
                 int key = (int)_supportedKeys[i];
-                if (_keyStates[key] > 1)
+                if (Plugin.KeyState[key])
                 {
                     return key;
                 }
@@ -82,8 +48,6 @@ namespace TPie.Helpers
             return 0;
         }
 
-        private readonly byte[] _keyStates;
-        private bool _isGameFocused;
         private static readonly bool[] _supportedKeyLookup;
 
         static KeyboardHelper()
@@ -99,7 +63,7 @@ namespace TPie.Helpers
             }
         }
 
-        private static List<Keys> _supportedKeys = new List<Keys>()
+        private static readonly List<Keys> _supportedKeys = new List<Keys>()
         {
             Keys.MButton,
             Keys.XButton1,
@@ -215,23 +179,5 @@ namespace TPie.Helpers
             Keys.OemBackslash,
             Keys.Oem102,
         };
-
-        [DllImport("user32.dll")]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool GetKeyboardState(byte[] keyStates);
-        [DllImport("user32.dll")]
-        private static extern IntPtr GetForegroundWindow();
-        [DllImport("user32.dll")]
-        private static extern int GetWindowThreadProcessId(IntPtr handle, out int processId);
-
-        private static bool CheckGameFocused()
-        {
-            var foregroundWindowHandle = GetForegroundWindow();
-            if (foregroundWindowHandle == IntPtr.Zero) return false;
-
-            GetWindowThreadProcessId(foregroundWindowHandle, out var activeProcessId);
-
-            return activeProcessId == Environment.ProcessId;
-        }
     }
 }

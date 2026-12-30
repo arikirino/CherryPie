@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using System.Threading.Tasks;
 using TPie.Helpers;
 using TPie.Models;
 using TPie.Models.Elements;
@@ -196,28 +197,62 @@ namespace TPie.Config
             }
         }
 
+        private static readonly object _saveLock = new object();
+        private static readonly JsonSerializerSettings _saveSerializerSettings = new JsonSerializerSettings
+        {
+            TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,
+            TypeNameHandling = TypeNameHandling.Objects
+        };
+
+        /// <summary>
+        /// Serializes on the caller thread and writes to disk asynchronously so UI interactions never stall a frame.
+        /// </summary>
         public static void Save(Settings settings)
         {
             try
             {
-                string? dir = Path.GetDirectoryName(JsonPath);
-                if (!string.IsNullOrEmpty(dir))
-                {
-                    Directory.CreateDirectory(dir);
-                }
+                string jsonString = JsonConvert.SerializeObject(settings, Formatting.Indented, _saveSerializerSettings);
+                Task.Run(() => WriteSettingsFile(jsonString));
+            }
+            catch (Exception e)
+            {
+                Plugin.Logger.Error("Error serializing settings file: " + e.Message);
+            }
+        }
 
-                JsonSerializerSettings serializerSettings = new JsonSerializerSettings
-                {
-                    TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,
-                    TypeNameHandling = TypeNameHandling.Objects
-                };
-                string jsonString = JsonConvert.SerializeObject(settings, Formatting.Indented, serializerSettings);
-
-                File.WriteAllText(JsonPath, jsonString);
+        public static void SaveSync(Settings settings)
+        {
+            try
+            {
+                string jsonString = JsonConvert.SerializeObject(settings, Formatting.Indented, _saveSerializerSettings);
+                WriteSettingsFile(jsonString);
             }
             catch (Exception e)
             {
                 Plugin.Logger.Error("Error saving settings file: " + e.Message);
+            }
+        }
+
+        private static void WriteSettingsFile(string jsonString)
+        {
+            lock (_saveLock)
+            {
+                try
+                {
+                    string? dir = Path.GetDirectoryName(JsonPath);
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        Directory.CreateDirectory(dir);
+                    }
+
+                    string tmpPath = JsonPath + ".tmp";
+                    File.WriteAllText(tmpPath, jsonString);
+                    File.Move(tmpPath, JsonPath, overwrite: true);
+                }
+                catch (Exception e)
+                {
+                    Plugin.Logger.Error("Error writing settings file: " + e.Message);
+                }
             }
         }
         #endregion

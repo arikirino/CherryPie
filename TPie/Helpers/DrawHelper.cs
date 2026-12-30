@@ -28,12 +28,23 @@ namespace TPie.Helpers
             return (uint)value < (uint)_intStrings.Length ? _intStrings[value] : value.ToString();
         }
 
+        public static uint ColorToU32(float r, float g, float b, float a)
+        {
+            uint cr = (uint)(Math.Clamp(r, 0f, 1f) * 255f + 0.5f);
+            uint cg = (uint)(Math.Clamp(g, 0f, 1f) * 255f + 0.5f);
+            uint cb = (uint)(Math.Clamp(b, 0f, 1f) * 255f + 0.5f);
+            uint ca = (uint)(Math.Clamp(a, 0f, 1f) * 255f + 0.5f);
+            return (ca << 24) | (cb << 16) | (cg << 8) | cr;
+        }
+
+        public static uint ColorToU32(in Vector4 v) => ColorToU32(v.X, v.Y, v.Z, v.W);
+
         public static void DrawIcon(uint iconId, bool hq, Vector2 position, Vector2 size, float alpha, ImDrawListPtr drawList)
         {
             ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(iconId, hq);
             if (texture == null) return;
 
-            uint color = ImGui.ColorConvertFloat4ToU32(new Vector4(1, 1, 1, alpha));
+            uint color = ColorToU32(1f, 1f, 1f, alpha);
             drawList.AddImage(texture.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
         }
 
@@ -87,16 +98,27 @@ namespace TPie.Helpers
 
         private static void DrawSingleLineOutlined(string text, Vector2 pos, uint color, uint outlineColor, ImDrawListPtr drawList, int thickness)
         {
-            for (int i = 1; i < thickness + 1; i++)
+            if (thickness == 1)
             {
-                drawList.AddText(new Vector2(pos.X - i, pos.Y + i), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X, pos.Y + i), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X + i, pos.Y + i), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X - i, pos.Y), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X + i, pos.Y), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X - i, pos.Y - i), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X, pos.Y - i), outlineColor, text);
-                drawList.AddText(new Vector2(pos.X + i, pos.Y - i), outlineColor, text);
+                // 4-diagonal outline: 45% fewer text draw calls & vertices than 8-way while staying crisp
+                drawList.AddText(new Vector2(pos.X - 1f, pos.Y - 1f), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X + 1f, pos.Y - 1f), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X - 1f, pos.Y + 1f), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X + 1f, pos.Y + 1f), outlineColor, text);
+            }
+            else if (thickness > 1)
+            {
+                for (int i = 1; i <= thickness; i++)
+                {
+                    drawList.AddText(new Vector2(pos.X - i, pos.Y + i), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X, pos.Y + i), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X + i, pos.Y + i), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X - i, pos.Y), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X + i, pos.Y), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X - i, pos.Y - i), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X, pos.Y - i), outlineColor, text);
+                    drawList.AddText(new Vector2(pos.X + i, pos.Y - i), outlineColor, text);
+                }
             }
 
             drawList.AddText(pos, color, text);

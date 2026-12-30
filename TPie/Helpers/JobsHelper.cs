@@ -13,8 +13,6 @@ namespace TPie.Helpers
         #region Singleton
         private JobsHelper()
         {
-            BuildCategoryMasks();
-            FindActions();
         }
 
         public static void Initialize() { Instance = new JobsHelper(); }
@@ -43,11 +41,14 @@ namespace TPie.Helpers
         }
         #endregion
 
-        private List<LuminaAction> _playerActions = new List<LuminaAction>();
-        private readonly Dictionary<uint, ulong> _categoryJobMasks = new Dictionary<uint, ulong>();
+        private List<LuminaAction>? _playerActions;
+        private Dictionary<uint, ulong>? _categoryJobMasks;
 
-        private void BuildCategoryMasks()
+        private void EnsureCategoryMasks()
         {
+            if (_categoryJobMasks != null) return;
+            _categoryJobMasks = new Dictionary<uint, ulong>(256);
+
             ExcelSheet<ClassJobCategory>? sheet = Plugin.DataManager.GetExcelSheet<ClassJobCategory>();
             if (sheet == null) return;
 
@@ -78,16 +79,19 @@ namespace TPie.Helpers
             }
         }
 
-        private void FindActions()
+        private List<LuminaAction> GetPlayerActions()
         {
+            if (_playerActions != null) return _playerActions;
+
             ExcelSheet<LuminaAction>? sheet = Plugin.DataManager.GetExcelSheet<LuminaAction>();
-            _playerActions = sheet?.Where(row => row.IsPlayerAction && !row.IsPvP).ToList() ?? _playerActions;
+            _playerActions = sheet?.Where(row => row.IsPlayerAction && !row.IsPvP).ToList() ?? new List<LuminaAction>();
             _playerActions.Sort(CompareActionsByName);
+            return _playerActions;
         }
 
         public List<LuminaAction> ActionsForJobId(uint jobId)
         {
-            return _playerActions.Where(row => ClassJobCategoryContainsJob(row.ClassJobCategory.RowId, jobId)).ToList();
+            return GetPlayerActions().Where(row => ClassJobCategoryContainsJob(row.ClassJobCategory.RowId, jobId)).ToList();
         }
 
         public bool IsActionValid(uint jobId, uint actionId)
@@ -100,7 +104,8 @@ namespace TPie.Helpers
         public bool ClassJobCategoryContainsJob(uint key, uint jobId)
         {
             if (jobId >= 64) return false;
-            return _categoryJobMasks.TryGetValue(key, out ulong mask) && (mask & (1UL << (int)jobId)) != 0;
+            EnsureCategoryMasks();
+            return _categoryJobMasks!.TryGetValue(key, out ulong mask) && (mask & (1UL << (int)jobId)) != 0;
         }
 
         public static Dictionary<JobRoles, List<uint>> JobsByRole = new Dictionary<JobRoles, List<uint>>()

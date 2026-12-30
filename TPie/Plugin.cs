@@ -320,18 +320,16 @@ namespace TPie
 
         private void Update(IFramework framework)
         {
-            if (Settings == null || ObjectTable.LocalPlayer == null) return;
+            if (Settings == null || !ClientState.IsLoggedIn) return;
 
-            KeyboardHelper.Instance?.Update();
             RingsManager?.Update();
         }
 
         private void Draw()
         {
-            if (Settings == null || ObjectTable.LocalPlayer == null) return;
+            if (Settings == null || !ClientState.IsLoggedIn) return;
 
             _windowSystem?.Draw();
-
             RingsManager?.Draw();
         }
 
@@ -347,7 +345,7 @@ namespace TPie
                 return;
             }
 
-            Settings.Save(Settings);
+            Settings.SaveSync(Settings);
 
             KeyboardHelper.Instance?.Dispose();
             JobsHelper.Instance?.Dispose();

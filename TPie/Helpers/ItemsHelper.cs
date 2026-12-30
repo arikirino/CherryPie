@@ -9,22 +9,6 @@ namespace TPie.Helpers
 {
     internal readonly record struct ItemKey(uint ItemId, bool IsHq);
 
-    internal readonly struct UsableItemMeta
-    {
-        public readonly string Name;
-        public readonly uint ID;
-        public readonly uint IconID;
-        public readonly bool IsKey;
-
-        public UsableItemMeta(string name, uint id, uint iconId, bool isKey)
-        {
-            Name = name;
-            ID = id;
-            IconID = iconId;
-            IsKey = isKey;
-        }
-    }
-
     internal class ItemsHelper
     {
         private static readonly InventoryType[] _inventoryTypes =
@@ -39,7 +23,31 @@ namespace TPie.Helpers
         #region Singleton
         private ItemsHelper()
         {
-            _usableItems = new Dictionary<uint, UsableItemMeta>();
+        }
+
+        public static void Initialize() { Instance = new ItemsHelper(); }
+
+        public static ItemsHelper Instance { get; private set; } = null!;
+
+        public void Dispose()
+        {
+            Instance = null!;
+        }
+        #endregion
+
+        // Lazily populated on first inventory scan — zero work at plugin startup.
+        private Dictionary<uint, Item>? _usableItems;
+        private Dictionary<uint, EventItem>? _usableEventItems;
+        private readonly Dictionary<uint, string> _itemNameCache = new Dictionary<uint, string>(64);
+
+        private readonly Dictionary<ItemKey, UsableItem> _inventoryItems = new Dictionary<ItemKey, UsableItem>(64);
+        private long _lastScanTickMs = -1;
+
+        private void EnsureSheetsLoaded()
+        {
+            if (_usableItems != null) return;
+
+            _usableItems = new Dictionary<uint, Item>(4096);
             ExcelSheet<Item>? itemsSheet = Plugin.DataManager.GetExcelSheet<Item>();
             if (itemsSheet != null)
             {
@@ -47,12 +55,12 @@ namespace TPie.Helpers
                 {
                     if (item.ItemAction.RowId > 0)
                     {
-                        _usableItems[item.RowId] = new UsableItemMeta(item.Name.ToString(), item.RowId, item.Icon, false);
+                        _usableItems[item.RowId] = item;
                     }
                 }
             }
 
-            _usableEventItems = new Dictionary<uint, UsableItemMeta>();
+            _usableEventItems = new Dictionary<uint, EventItem>(256);
             ExcelSheet<EventItem>? eventItemsSheet = Plugin.DataManager.GetExcelSheet<EventItem>();
             if (eventItemsSheet != null)
             {
@@ -60,43 +68,32 @@ namespace TPie.Helpers
                 {
                     if (item.Action.RowId > 0)
                     {
-                        _usableEventItems[item.RowId] = new UsableItemMeta(item.Name.ToString(), item.RowId, item.Icon, true);
+                        _usableEventItems[item.RowId] = item;
                     }
                 }
             }
         }
 
-        public static void Initialize() { Instance = new ItemsHelper(); }
-
-        public static ItemsHelper Instance { get; private set; } = null!;
-
-        ~ItemsHelper()
+        private string GetCachedItemName(Item item)
         {
-            Dispose(false);
-        }
-
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        protected void Dispose(bool disposing)
-        {
-            if (!disposing)
+            if (!_itemNameCache.TryGetValue(item.RowId, out string? name))
             {
-                return;
+                name = item.Name.ToString();
+                _itemNameCache[item.RowId] = name;
             }
-
-            Instance = null!;
+            return name;
         }
-        #endregion
 
-        private readonly Dictionary<uint, UsableItemMeta> _usableItems;
-        private readonly Dictionary<uint, UsableItemMeta> _usableEventItems;
-
-        private readonly Dictionary<ItemKey, UsableItem> _inventoryItems = new Dictionary<ItemKey, UsableItem>(64);
-        private long _lastScanTickMs = -1;
+        private string GetCachedEventItemName(EventItem item)
+        {
+            uint key = item.RowId | 0x80000000u;
+            if (!_itemNameCache.TryGetValue(key, out string? name))
+            {
+                name = item.Name.ToString();
+                _itemNameCache[key] = name;
+            }
+            return name;
+        }
 
         public void EnsureFresh(long maxAgeMs = 250)
         {
@@ -111,6 +108,7 @@ namespace TPie.Helpers
 
         public unsafe void CalculateUsableItems()
         {
+            EnsureSheetsLoaded();
             _lastScanTickMs = Environment.TickCount64;
 
             InventoryManager* manager = InventoryManager.Instance();
@@ -138,13 +136,13 @@ namespace TPie.Helpers
                         {
                             usableItem.Count += (uint)item->Quantity;
                         }
-                        else if (_usableItems.TryGetValue(itemId, out UsableItemMeta itemMeta))
+                        else if (_usableItems!.TryGetValue(itemId, out Item itemData))
                         {
-                            _inventoryItems.Add(key, new UsableItem(itemMeta, hq, (uint)item->Quantity));
+                            _inventoryItems.Add(key, new UsableItem(GetCachedItemName(itemData), itemData.RowId, hq, itemData.Icon, (uint)item->Quantity, false));
                         }
-                        else if (_usableEventItems.TryGetValue(itemId, out UsableItemMeta eventItemMeta))
+                        else if (_usableEventItems!.TryGetValue(itemId, out EventItem eventItemData))
                         {
-                            _inventoryItems.Add(key, new UsableItem(eventItemMeta, hq, (uint)item->Quantity));
+                            _inventoryItems.Add(key, new UsableItem(GetCachedEventItemName(eventItemData), eventItemData.RowId, hq, eventItemData.Icon, (uint)item->Quantity, true));
                         }
                     }
                 }
@@ -183,14 +181,14 @@ namespace TPie.Helpers
         public uint Count;
         public readonly bool IsKey;
 
-        internal UsableItem(UsableItemMeta meta, bool hq, uint count)
+        internal UsableItem(string name, uint id, bool hq, uint iconId, uint count, bool isKey)
         {
-            Name = meta.Name;
-            ID = meta.ID;
+            Name = name;
+            ID = id;
             IsHQ = hq;
-            IconID = meta.IconID;
+            IconID = iconId;
             Count = count;
-            IsKey = meta.IsKey;
+            IsKey = isKey;
         }
 
         public override string ToString()

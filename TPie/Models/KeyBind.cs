@@ -58,23 +58,36 @@ namespace TPie.Models
 
         public bool IsActive()
         {
-            if (Chat.IsInputTextActive || ImGui.GetIO().WantTextInput)
+            if (Key == 0) return false;
+
+            // Fast-path: 99.9% of frames the bound key is NOT pressed.
+            // Bail before touching Chat.IsInputTextActive, ImGui.GetIO(), or ObjectTable.
+            if (!KeyboardHelper.Instance.IsKeyPressed(Key))
+            {
+                if (Toggle)
+                {
+                    _waitingForRelease = false;
+                    return _active;
+                }
+                return false;
+            }
+
+            ImGuiIOPtr io = ImGui.GetIO();
+            if (Chat.IsInputTextActive || io.WantTextInput)
             {
                 return Toggle && _active;
             }
 
-            ImGuiIOPtr io = ImGui.GetIO();
-            bool ctrl = Ctrl ? io.KeyCtrl : !io.KeyCtrl;
-            bool alt = Alt ? io.KeyAlt : !io.KeyAlt;
-            bool shift = Shift ? io.KeyShift : !io.KeyShift;
-            bool key = KeyboardHelper.Instance?.IsKeyPressed(Key) == true;
-            bool active = ctrl && alt && shift && key;
+            bool active = (Ctrl == io.KeyCtrl) && (Alt == io.KeyAlt) && (Shift == io.KeyShift);
 
-            // check job
-            IPlayerCharacter? player = Plugin.ObjectTable.LocalPlayer;
-            if (player != null && Jobs.Count > 0)
+            // check job only if job-restricted
+            if (active && Jobs.Count > 0)
             {
-                active &= Jobs.Contains(player.ClassJob.RowId);
+                IPlayerCharacter? player = Plugin.ObjectTable.LocalPlayer;
+                if (player != null)
+                {
+                    active = Jobs.Contains(player.ClassJob.RowId);
+                }
             }
 
             // block keybind for the game?
