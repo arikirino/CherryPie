@@ -38,8 +38,9 @@ namespace TPie.Config
 
         public RingSettingsWindow(string name) : base(name)
         {
-            Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(440, 535);
+            Flags = ImGuiWindowFlags.NoCollapse;
+            Size = new Vector2(480, 580);
+            SizeCondition = ImGuiCond.FirstUseEver;
 
             PositionCondition = ImGuiCond.Appearing;
         }
@@ -60,18 +61,18 @@ namespace TPie.Config
 
             // ring preview
             Vector2 margin = new Vector2(20 * _scale);
+            Vector2 winSize = ImGui.GetWindowSize();
             float previewOffsetX = Ring.LayoutMode == RingLayoutMode.Grid
                 ? MathF.Max(120f, (Math.Clamp(Ring.GridColumns, 1, Math.Max(1, Ring.Items.Count)) * (Ring.ItemSize.X + Ring.GridPadding)) * 0.5f + 24f)
                 : Ring.Radius;
-            Vector2 ringCenter = _windowPos + new Vector2(Size!.Value.X * _scale + previewOffsetX + margin.X, Size!.Value.Y * _scale / 2f);
+            Vector2 ringCenter = _windowPos + new Vector2(winSize.X + previewOffsetX + margin.X, winSize.Y / 2f);
             Ring.Preview(ringCenter);
 
-            float infoHeight = Ring.KeyBind.Toggle ? 242 : 214;
-
-            // info
-            ImGui.BeginChild("##Ring_Info", new Vector2(424 * _scale, infoHeight * _scale), true);
+            // info (auto-sized, zero scrollbar)
+            DrawHelper.BeginSection();
             {
-                ImGui.PushItemWidth(315 * _scale);
+                float fieldW = MathF.Max(180f * _scale, ImGui.GetContentRegionAvail().X - 106f * _scale);
+                ImGui.PushItemWidth(fieldW);
 
                 if (ImGui.InputText("Name ##Ring_Info_Name", ref Ring.Name, 100))
                 {
@@ -91,7 +92,7 @@ namespace TPie.Config
                 }
                 ImGui.PopItemWidth();
 
-                if (ImGui.Button(Ring.KeyBind.Description(), new Vector2(315 * _scale, 24)))
+                if (ImGui.Button(Ring.KeyBind.Description(), new Vector2(fieldW, 24 * _scale)))
                 {
                     Plugin.ShowKeyBindWindow(ImGui.GetMousePos(), Ring);
                 }
@@ -99,9 +100,10 @@ namespace TPie.Config
                 ImGui.SameLine();
                 ImGui.Text("Keybind");
 
+                float halfFieldW = MathF.Max(80f * _scale, (fieldW - 70f * _scale) * 0.5f);
                 if (Ring.LayoutMode == RingLayoutMode.Radial)
                 {
-                    ImGui.PushItemWidth(120 * _scale);
+                    ImGui.PushItemWidth(halfFieldW);
                     ImGui.DragFloat("Radius ##Ring_Info_Radius", ref Ring.Radius, 1, 150, 500);
 
                     ImGui.SameLine();
@@ -110,7 +112,7 @@ namespace TPie.Config
                 }
                 else
                 {
-                    ImGui.PushItemWidth(120 * _scale);
+                    ImGui.PushItemWidth(halfFieldW);
                     ImGui.DragInt("Columns ##Ring_Info_Cols", ref Ring.GridColumns, 0.1f, 1, 12);
 
                     ImGui.SameLine();
@@ -118,7 +120,7 @@ namespace TPie.Config
                     ImGui.PopItemWidth();
                 }
 
-                ImGui.PushItemWidth(315 * _scale);
+                ImGui.PushItemWidth(fieldW);
                 ImGui.DragFloat2("Items Size ##Ring_Info_ItemSize", ref Ring.ItemSize, 1, 10, 500);
                 ImGui.PopItemWidth();
 
@@ -148,7 +150,9 @@ namespace TPie.Config
                     }
                 }
             }
-            ImGui.EndChild();
+            DrawHelper.EndSection();
+
+            ImGui.Spacing();
 
             // items
             var flags = ImGuiTableFlags.RowBg |
@@ -158,9 +162,11 @@ namespace TPie.Config
                 ImGuiTableFlags.ScrollY |
                 ImGuiTableFlags.SizingFixedSame;
 
-            float tableHeight = Ring.KeyBind.Toggle ? 242 : 270;
+            Vector2 avail = ImGui.GetContentRegionAvail();
+            float tableW = MathF.Max(200f * _scale, avail.X - 34f * _scale);
+            float tableH = MathF.Max(140f * _scale, avail.Y);
 
-            if (ImGui.BeginTable("##Item_Table", 4, flags, new Vector2(394 * _scale, tableHeight * _scale)))
+            if (ImGui.BeginTable("##Item_Table", 4, flags, new Vector2(tableW, tableH)))
             {
                 ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 22, 0);
                 ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthStretch, 8, 1);
@@ -231,106 +237,104 @@ namespace TPie.Config
                 ImGui.EndTable();
             }
 
-            float buttonsStartY = Ring.KeyBind.Toggle ? infoHeight + 50 : infoHeight + 66;
-
-            ImGui.SetCursorPos(new Vector2(409 * _scale, buttonsStartY * _scale));
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button(FontAwesomeIcon.Plus.ToIconString()))
+            ImGui.SameLine();
+            ImGui.BeginGroup();
             {
-                ImGui.OpenPopup("##TPie_Add_Item_Menu");
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Add");
-
-            if (_selectedIndex >= 0)
-            {
-                ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 30) * _scale));
                 ImGui.PushFont(UiBuilder.IconFont);
-                if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
+                if (ImGui.Button(FontAwesomeIcon.Plus.ToIconString()))
                 {
-                    ShowEditItemWindow();
+                    ImGui.OpenPopup("##TPie_Add_Item_Menu");
                 }
                 ImGui.PopFont();
-                DrawHelper.SetTooltip("Edit");
+                DrawHelper.SetTooltip("Add");
 
-                ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 60) * _scale));
-                ImGui.PushFont(UiBuilder.IconFont);
-                if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
+                if (_selectedIndex >= 0)
                 {
-                    Ring.Items.RemoveAt(_selectedIndex);
-
-                    if (Ring.QuickActionIndex == _selectedIndex)
-                    {
-                        Ring.QuickActionIndex = -1;
-                    }
-
-                    _selectedIndex = -1;
-                }
-                ImGui.PopFont();
-                DrawHelper.SetTooltip("Delete");
-
-                int count = Ring.Items.Count;
-                if (count > 0)
-                {
-                    ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 150) * _scale));
                     ImGui.PushFont(UiBuilder.IconFont);
-                    if (ImGui.Button(FontAwesomeIcon.ArrowUp.ToIconString()))
+                    if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
                     {
-                        var tmp = Ring.Items[_selectedIndex];
-                        bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
-
-                        // circular?
-                        if (_selectedIndex == 0)
-                        {
-                            Ring.Items.Remove(tmp);
-                            Ring.Items.Add(tmp);
-                            _selectedIndex = count - 1;
-                        }
-                        else
-                        {
-                            Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex - 1];
-                            Ring.Items[_selectedIndex - 1] = tmp;
-                            _selectedIndex--;
-                        }
-
-                        if (moveQuickActionIndex)
-                        {
-                            Ring.QuickActionIndex = _selectedIndex;
-                        }
+                        ShowEditItemWindow();
                     }
                     ImGui.PopFont();
-                    DrawHelper.SetTooltip("Move up");
+                    DrawHelper.SetTooltip("Edit");
 
-                    ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 180) * _scale));
                     ImGui.PushFont(UiBuilder.IconFont);
-                    if (ImGui.Button(FontAwesomeIcon.ArrowDown.ToIconString()))
+                    if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
                     {
-                        var tmp = Ring.Items[_selectedIndex];
-                        bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
+                        Ring.Items.RemoveAt(_selectedIndex);
 
-                        // circular?
-                        if (_selectedIndex == count - 1)
+                        if (Ring.QuickActionIndex == _selectedIndex)
                         {
-                            Ring.Items.Remove(tmp);
-                            Ring.Items.Insert(0, tmp);
-                            _selectedIndex = 0;
-                        }
-                        else
-                        {
-                            Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex + 1];
-                            Ring.Items[_selectedIndex + 1] = tmp;
-                            _selectedIndex++;
+                            Ring.QuickActionIndex = -1;
                         }
 
-                        if (moveQuickActionIndex)
-                        {
-                            Ring.QuickActionIndex = _selectedIndex;
-                        }
+                        _selectedIndex = -1;
                     }
                     ImGui.PopFont();
-                    DrawHelper.SetTooltip("Move down");
+                    DrawHelper.SetTooltip("Delete");
+
+                    int count = Ring.Items.Count;
+                    if (count > 0 && _selectedIndex >= 0)
+                    {
+                        ImGui.Spacing();
+                        ImGui.Spacing();
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        if (ImGui.Button(FontAwesomeIcon.ArrowUp.ToIconString()))
+                        {
+                            var tmp = Ring.Items[_selectedIndex];
+                            bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
+
+                            if (_selectedIndex == 0)
+                            {
+                                Ring.Items.Remove(tmp);
+                                Ring.Items.Add(tmp);
+                                _selectedIndex = count - 1;
+                            }
+                            else
+                            {
+                                Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex - 1];
+                                Ring.Items[_selectedIndex - 1] = tmp;
+                                _selectedIndex--;
+                            }
+
+                            if (moveQuickActionIndex)
+                            {
+                                Ring.QuickActionIndex = _selectedIndex;
+                            }
+                        }
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Move up");
+
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        if (ImGui.Button(FontAwesomeIcon.ArrowDown.ToIconString()))
+                        {
+                            var tmp = Ring.Items[_selectedIndex];
+                            bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
+
+                            if (_selectedIndex == count - 1)
+                            {
+                                Ring.Items.Remove(tmp);
+                                Ring.Items.Insert(0, tmp);
+                                _selectedIndex = 0;
+                            }
+                            else
+                            {
+                                Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex + 1];
+                                Ring.Items[_selectedIndex + 1] = tmp;
+                                _selectedIndex++;
+                            }
+
+                            if (moveQuickActionIndex)
+                            {
+                                Ring.QuickActionIndex = _selectedIndex;
+                            }
+                        }
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Move down");
+                    }
                 }
             }
+            ImGui.EndGroup();
 
             DrawAddItemMenu();
         }

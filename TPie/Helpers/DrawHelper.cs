@@ -112,6 +112,58 @@ namespace TPie.Helpers
             }
         }
 
+        private static Vector2 _sectionMin;
+        private static float _sectionPad;
+
+        /// <summary>
+        /// Draws an auto-sizing bordered card section with zero scrollbars.
+        /// </summary>
+        public static void BeginSection(string? title = null)
+        {
+            if (!string.IsNullOrEmpty(title))
+            {
+                ImGui.TextUnformatted(title);
+            }
+
+            float pad = 8f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+            _sectionPad = pad;
+            _sectionMin = ImGui.GetCursorScreenPos();
+
+            ImDrawListPtr dl = ImGui.GetWindowDrawList();
+            dl.ChannelsSplit(2);
+            dl.ChannelsSetCurrent(1);
+
+            ImGui.SetCursorScreenPos(_sectionMin + new Vector2(pad, pad));
+            ImGui.BeginGroup();
+        }
+
+        public static void EndSection()
+        {
+            ImGui.EndGroup();
+
+            float pad = _sectionPad;
+            Vector2 contentMax = ImGui.GetItemRectMax();
+            float rightEdge = _sectionMin.X + ImGui.GetContentRegionAvail().X;
+            Vector2 boxMax = new Vector2(MathF.Max(rightEdge, contentMax.X + pad), contentMax.Y + pad);
+
+            ImDrawListPtr dl = ImGui.GetWindowDrawList();
+            dl.ChannelsSetCurrent(0);
+
+            float rounding = ImGui.GetStyle().ChildRounding;
+            if (rounding < 2f) rounding = 4f;
+            uint bgCol = ImGui.GetColorU32(ImGuiCol.ChildBg);
+            uint borderCol = ImGui.GetColorU32(ImGuiCol.Border);
+
+            if ((bgCol & 0xFF000000u) != 0)
+            {
+                dl.AddRectFilled(_sectionMin, boxMax, bgCol, rounding);
+            }
+            dl.AddRect(_sectionMin, boxMax, borderCol, rounding);
+            dl.ChannelsMerge();
+
+            ImGui.SetCursorScreenPos(new Vector2(_sectionMin.X, boxMax.Y + ImGui.GetStyle().ItemSpacing.Y));
+        }
+
         public static (bool, bool) DrawConfirmationModal(string title, params string[] textLines)
         {
             bool didConfirm = false;
