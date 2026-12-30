@@ -37,7 +37,7 @@ namespace CherryPie.Models.Elements
 
         public override string InvalidReason()
         {
-            return $"Couldn't find a ring named \"{RingName}\"";
+            return $"Can't find menu \"{RingName}\".";
         }
 
         public override bool IsValid()

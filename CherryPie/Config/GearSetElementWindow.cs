@@ -108,7 +108,7 @@ namespace CherryPie.Config
                             _jobInputText = firstThreeLetters;
                         }
                     }
-                    DrawHelper.SetTooltip("Your gear set name should start with this (case sensitive)");
+                    DrawHelper.SetTooltip("Matches start of gear set name (case-sensitive)");
                 }
             }
 

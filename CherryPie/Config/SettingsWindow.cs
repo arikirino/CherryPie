@@ -172,14 +172,14 @@ namespace CherryPie.Config
                 {
                     ImGui.SameLine(0, 16 * _scale);
                     ImGui.Checkbox("Center Grid on Cursor", ref Settings.GridCenterAtCursor);
-                    DrawHelper.SetTooltip("When enabled, Grid menus open centered on the cursor instead of beside it.");
+                    DrawHelper.SetTooltip("Center grid on cursor instead of beside it");
                 }
 
                 if (ImGui.RadioButton("Set Position", !Settings.AppearAtCursor))
                 {
                     Settings.AppearAtCursor = false;
                 }
-                DrawHelper.SetTooltip("(0,0) is the center of the screen");
+                DrawHelper.SetTooltip("(0,0) is screen center");
 
                 if (!Settings.AppearAtCursor)
                 {
@@ -187,11 +187,11 @@ namespace CherryPie.Config
                     ImGui.PushItemWidth(140 * _scale);
                     ImGui.DragFloat2("##Position", ref Settings.CenterPositionOffset, 0.5f, -4000, 4000);
                     ImGui.PopItemWidth();
-                    DrawHelper.SetTooltip("(0,0) is the center of the screen");
+                    DrawHelper.SetTooltip("(0,0) is screen center");
 
                     ImGui.SameLine();
                     ImGui.Checkbox("Center Cursor", ref Settings.AutoCenterCursor);
-                    DrawHelper.SetTooltip("Your cursor will automatically move to the center of the ring when activated.");
+                    DrawHelper.SetTooltip("Move cursor to ring center on open");
                 }
             }
             DrawHelper.EndSection();
@@ -200,14 +200,14 @@ namespace CherryPie.Config
             DrawHelper.BeginSection("Keybinds");
             {
                 ImGui.Checkbox("Keybind Passthrough", ref Settings.KeybindPassthrough);
-                DrawHelper.SetTooltip("When enabled, Cherry Pie won't prevent the game from receiving a key press assigned for a ring.");
+                DrawHelper.SetTooltip("Let the game also receive the key");
 
                 ImGui.SameLine();
                 ImGui.Checkbox("Enable Quick Settings", ref Settings.EnableQuickSettings);
-                DrawHelper.SetTooltip("When enabled, double right-clicking when a ring is opened will open the settings for that ring.");
+                DrawHelper.SetTooltip("Double right-click open menu for settings");
 
                 ImGui.Checkbox("Enable Escape key to close rings", ref Settings.EnableEscapeKeybind);
-                DrawHelper.SetTooltip("When enabled, pressing the Escape key while a ring with a toggleable keybind is opened will immediately close it.");
+                DrawHelper.SetTooltip("Escape closes toggled menus");
             }
             DrawHelper.EndSection();
 
@@ -249,13 +249,13 @@ namespace CherryPie.Config
                 ImGui.PushItemWidth(120 * _scale);
                 ImGui.DragFloat("Duration", ref Settings.AnimationDuration, 0.01f, 0f, 1.5f, "%.2fs");
                 ImGui.PopItemWidth();
-                DrawHelper.SetTooltip("Animation duration in seconds");
+                DrawHelper.SetTooltip("Duration in seconds");
 
                 ImGui.SameLine(0, 12 * _scale);
                 ImGui.PushItemWidth(120 * _scale);
                 ImGui.DragFloat("Hover Scale", ref Settings.HoverScale, 0.02f, 1f, 2f, "%.2fx");
                 ImGui.PopItemWidth();
-                DrawHelper.SetTooltip("Scale multiplier for the hovered icon");
+                DrawHelper.SetTooltip("Hovered icon size multiplier");
             }
             DrawHelper.EndSection();
         }
@@ -279,7 +279,7 @@ namespace CherryPie.Config
                 {
                     var fonts = FontsHelper.GetSystemFonts();
                     string preview = string.IsNullOrEmpty(Settings.SystemFontFile)
-                        ? "Select Windows font..."
+                        ? "Pick Windows font..."
                         : Path.GetFileNameWithoutExtension(Settings.SystemFontFile);
 
                     ImGui.PushItemWidth(260 * _scale);
@@ -336,13 +336,13 @@ namespace CherryPie.Config
                     FontsHelper.LoadFont();
                 }
                 ImGui.PopItemWidth();
-                DrawHelper.SetTooltip("Drag or Ctrl+Click to enter any size (8-48px)");
+                DrawHelper.SetTooltip("Drag or Ctrl+Click (8-48px)");
 
                 ImGui.SameLine(0, 14 * _scale);
                 ImGui.PushItemWidth(85 * _scale);
                 ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
                 ImGui.PopItemWidth();
-                DrawHelper.SetTooltip("Outline thickness in pixels (0 = no outline)");
+                DrawHelper.SetTooltip("Pixels (0 = off)");
 
                 ImGui.ColorEdit4("Text Color", ref Settings.TextColor, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar);
                 ImGui.SameLine(0, 16 * _scale);
@@ -418,8 +418,7 @@ namespace CherryPie.Config
 
         private void DrawGlobalBorderSettingsTab()
         {
-            ImGui.Text("These are the default border settings that will be");
-            ImGui.Text("used when creating a new ring element.");
+            ImGui.Text("Default border for new items.");
             ImGui.NewLine();
 
             DrawHelper.BeginSection();
@@ -436,7 +435,7 @@ namespace CherryPie.Config
 
             if (_applyingGlobalBorderSettings)
             {
-                var (didConfirm, didClose) = DrawHelper.DrawConfirmationModal("Apply?", "Are you sure you want to apply these border", "settings to all existing elements?", "There is no way to undo this!");
+                var (didConfirm, didClose) = DrawHelper.DrawConfirmationModal("Apply?", "Apply this border to all existing items?", "This can't be undone.");
 
                 if (didConfirm)
                 {
@@ -468,7 +467,6 @@ namespace CherryPie.Config
                     Ring newRing = new Ring($"Menu {Rings.Count + 1}", Vector4.One, new KeyBind(0), 150f, new Vector2(40));
                     Plugin.Settings.AddRing(newRing);
                 }
-                DrawHelper.SetTooltip("Adds a new empty Menu");
 
                 ImGui.SameLine(0, 8 * _scale);
                 if (ImGui.Button("Import Clipboard"))
@@ -486,7 +484,7 @@ namespace CherryPie.Config
                         : "Clipboard didn't contain a valid menu string.";
                     _menuActionStatusUntil = ImGui.GetTime() + 3.0;
                 }
-                DrawHelper.SetTooltip("Import one or more menus from a share string");
+                DrawHelper.SetTooltip("Import from a share string");
 
                 ImGui.SameLine(0, 8 * _scale);
                 if (ImGui.Button("From TPie"))
@@ -495,7 +493,7 @@ namespace CherryPie.Config
                     _tpieImportStatus = "";
                     _openImportTPieModal = true;
                 }
-                DrawHelper.SetTooltip("Import menus and settings from an existing TPie Settings.json");
+                DrawHelper.SetTooltip("Import from TPie Settings.json");
 
                 if (!string.IsNullOrEmpty(_menuActionStatus) && ImGui.GetTime() < _menuActionStatusUntil)
                 {
@@ -683,7 +681,7 @@ namespace CherryPie.Config
 
             if (_removingRing != null)
             {
-                var (didConfirm, didClose) = DrawHelper.DrawConfirmationModal("Delete?", $"Are you sure you want to delete \"{_removingRing.Name}\"");
+                var (didConfirm, didClose) = DrawHelper.DrawConfirmationModal("Delete?", $"Delete \"{_removingRing.Name}\"?");
 
                 if (didConfirm)
                 {
@@ -724,7 +722,7 @@ namespace CherryPie.Config
                 }
                 else
                 {
-                    ImGui.TextColored(new Vector4(0.9f, 0.45f, 0.45f, 1f), "File not found at this path");
+                    ImGui.TextColored(new Vector4(0.9f, 0.45f, 0.45f, 1f), "File not found");
                 }
 
                 if (!string.IsNullOrEmpty(_tpieImportStatus))
@@ -743,14 +741,14 @@ namespace CherryPie.Config
                 {
                     (_tpieImportOk, _tpieImportStatus) = Settings.ImportFromTPie(_tpieSettingsPath, replaceAll: false);
                 }
-                DrawHelper.SetTooltip("Adds TPie's rings to your current Cherry Pie rings.");
+                DrawHelper.SetTooltip("Add TPie menus to your current ones");
 
                 ImGui.SameLine();
                 if (ImGui.Button("Replace All", new Vector2(120 * _scale, 26 * _scale)))
                 {
                     (_tpieImportOk, _tpieImportStatus) = Settings.ImportFromTPie(_tpieSettingsPath, replaceAll: true);
                 }
-                DrawHelper.SetTooltip("Replaces your rings and general/border settings with TPie's.");
+                DrawHelper.SetTooltip("Replace your menus and settings");
                 if (!exists) ImGui.EndDisabled();
 
                 ImGui.SameLine();

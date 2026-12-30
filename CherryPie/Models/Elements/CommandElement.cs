@@ -52,7 +52,7 @@ namespace CherryPie.Models.Elements
 
         public override string InvalidReason()
         {
-            return "Command format invalid";
+            return "Start with a / command.";
         }
 
         public override bool IsValid()

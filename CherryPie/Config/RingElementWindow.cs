@@ -62,7 +62,7 @@ namespace CherryPie.Config
                 {
                     Ring.ApplyTextDisplayToAll(drawText, onlyWhenHovered);
                 }
-                DrawHelper.SetTooltip("Applies 'Draw Text' and 'Only When Hovered' to every button in this menu.");
+                DrawHelper.SetTooltip("Copy text settings to all items");
             }
         }
 

@@ -37,7 +37,7 @@ namespace CherryPie.Models.Elements
 
         public override string InvalidReason()
         {
-            return "Select an item.";
+            return "Pick an item.";
         }
 
         public override string Description()

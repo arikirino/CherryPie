@@ -36,7 +36,7 @@ namespace CherryPie.Models.Elements
 
         public override string InvalidReason()
         {
-            return "Command format invalid";
+            return "Pick an emote.";
         }
 
         public override bool IsValid()

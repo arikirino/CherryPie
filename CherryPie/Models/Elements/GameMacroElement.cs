@@ -58,7 +58,7 @@ namespace CherryPie.Models.Elements
 
         public override string InvalidReason()
         {
-            return "Invalid macro";
+            return "Pick a valid macro ID.";
         }
 
         public override unsafe bool IsValid()

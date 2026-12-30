@@ -157,25 +157,25 @@ namespace CherryPie.Config
 
                 ImGui.SameLine();
                 ImGui.Checkbox("Tooltips", ref Ring.ShowTooltips);
-                DrawHelper.SetTooltip("This will show a tooltip with a description of an element when hovering on top of it.");
+                DrawHelper.SetTooltip("Show item name on hover");
 
                 if (Ring.KeyBind.Toggle)
                 {
                     if (Ring.LayoutMode == RingLayoutMode.Grid)
                     {
                         ImGui.Checkbox("Close on click", ref Ring.GridCloseOnClick);
-                        DrawHelper.SetTooltip("When disabled, clicking items keeps the grid open until you press Escape or the keybind again.");
+                        DrawHelper.SetTooltip("Off: stays open until Escape or keybind");
                     }
                     else
                     {
                         ImGui.Checkbox("Only execute actions on click", ref Ring.PreventActionOnClose);
-                        DrawHelper.SetTooltip("When enabled, hovering on a item and closing the ring will not execute the hovered action.");
+                        DrawHelper.SetTooltip("Don't run hovered item on close");
                     }
                 }
                 else
                 {
                     ImGui.Checkbox("Quick-cast on key release", ref Ring.QuickCastOnRelease);
-                    DrawHelper.SetTooltip("When enabled, releasing the shortcut key triggers the hovered button. Disable to only trigger buttons on click.");
+                    DrawHelper.SetTooltip("Run hovered item on key release");
                 }
             }
             DrawHelper.EndSection();

@@ -62,7 +62,7 @@ namespace CherryPie.Config
             {
                 CommandElement.Name = _inputText;
             }
-            DrawHelper.SetTooltip("Press Enter to add multiple lines of text on the button.");
+            DrawHelper.SetTooltip("Enter adds a new line");
 
             // command with live autocomplete (supports multiple /commands, one per line)
             if (_refocusCommandInput)
@@ -76,7 +76,7 @@ namespace CherryPie.Config
                 CommandElement.Command = _commandInputText;
                 _dismissedAutocomplete = false;
             }
-            DrawHelper.SetTooltip("Supports multiple slash commands (one per line).");
+            DrawHelper.SetTooltip("One slash command per line");
 
             bool commandFocused = ImGui.IsItemActive();
             ImGui.PopItemWidth();

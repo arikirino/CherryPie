@@ -60,7 +60,7 @@ namespace CherryPie.Config
             {
                 GameMacroElement.Name = _inputText;
             }
-            DrawHelper.SetTooltip("Press Enter to add multiple lines of text on the button.");
+            DrawHelper.SetTooltip("Enter adds a new line");
             ImGui.PopItemWidth();
 
             // id
@@ -115,7 +115,7 @@ namespace CherryPie.Config
                 });
             }
             ImGui.PopFont();
-            DrawHelper.SetTooltip("Search ");
+            DrawHelper.SetTooltip("Search");
 
             ImGui.NewLine();
 

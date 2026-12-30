@@ -69,7 +69,7 @@ namespace CherryPie.Config
             {
                 ImGui.PushItemWidth(182 * _scale);
                 ImGui.DragFloat("Activation Time ##NestedRing", ref NestedRingElement.ActivationTime, 0.1f, 0.2f, 5f);
-                DrawHelper.SetTooltip("Determines how many seconds the element needs to be hovered on to activate the nested ring.");
+                DrawHelper.SetTooltip("Hover delay in seconds");
             }
 
             // keep center
@@ -115,7 +115,7 @@ namespace CherryPie.Config
                 });
             }
             ImGui.PopFont();
-            DrawHelper.SetTooltip("Search ");
+            DrawHelper.SetTooltip("Search");
 
             ImGui.NewLine();
 

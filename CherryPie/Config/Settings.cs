@@ -154,7 +154,7 @@ namespace CherryPie.Config
         {
             if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
             {
-                return (false, "TPie Settings.json not found at that path.");
+                return (false, "Can't find TPie Settings.json at that path.");
             }
 
             try
@@ -163,7 +163,7 @@ namespace CherryPie.Config
                 Settings? imported = JsonConvert.DeserializeObject<Settings>(jsonString);
                 if (imported == null)
                 {
-                    return (false, "Could not read TPie settings file.");
+                    return (false, "Couldn't read TPie settings file.");
                 }
 
                 Settings current = Plugin.Settings;
