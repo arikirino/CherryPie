@@ -191,14 +191,20 @@ namespace TPie.Config
 
             int swapItemTarget = -1;
 
+            bool showQuickCol = Ring.LayoutMode == RingLayoutMode.Radial;
+            int colCount = showQuickCol ? 5 : 4;
+
             DrawHelper.PushTableStyle();
-            if (ImGui.BeginTable("##Item_Table", 5, flags, new Vector2(tableW, tableH)))
+            if (ImGui.BeginTable("##Item_Table", colCount, flags, new Vector2(tableW, tableH)))
             {
                 ImGui.TableSetupColumn("##Grab", ImGuiTableColumnFlags.WidthFixed, 22 * _scale);
                 ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 0.35f);
                 ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthFixed, 30 * _scale);
                 ImGui.TableSetupColumn("Description", ImGuiTableColumnFlags.WidthStretch, 1.0f);
-                ImGui.TableSetupColumn("Quick", ImGuiTableColumnFlags.WidthFixed, 42 * _scale);
+                if (showQuickCol)
+                {
+                    ImGui.TableSetupColumn("Quick", ImGuiTableColumnFlags.WidthFixed, 42 * _scale);
+                }
 
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
@@ -277,8 +283,8 @@ namespace TPie.Config
                         }
                     }
 
-                    // quick action
-                    if (ImGui.TableSetColumnIndex(4))
+                    // quick action (Pie mode only)
+                    if (showQuickCol && ImGui.TableSetColumnIndex(4))
                     {
                         if (item is not NestedRingElement)
                         {

@@ -59,6 +59,7 @@ namespace TPie.Models
         {
             get
             {
+                if (LayoutMode == RingLayoutMode.Grid) { return null; }
                 if (QuickActionIndex < 0 || QuickActionIndex >= Items.Count) { return null; }
 
                 RingElement quickAction = Items[QuickActionIndex];
