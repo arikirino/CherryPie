@@ -31,6 +31,7 @@ namespace TPie.Config
         private Vector2 RingWindowPos => _windowPos + new Vector2(410 * _scale, 0);
 
         private Ring? _removingRing = null;
+        private int _draggedMenuIndex = -1;
         private bool _applyingGlobalBorderSettings = false;
         private bool _openImportTPieModal = false;
         private string _tpieSettingsPath = "";
@@ -42,8 +43,13 @@ namespace TPie.Config
         public SettingsWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoCollapse;
-            Size = new Vector2(460, 560);
+            Size = new Vector2(500, 560);
             SizeCondition = ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints
+            {
+                MinimumSize = new Vector2(440, 420),
+                MaximumSize = new Vector2(1200, 1200)
+            };
 
             _fontSizes = new string[40 - 9];
             for (int i = 10; i <= 40; i++)
@@ -53,7 +59,7 @@ namespace TPie.Config
 
             _fontSourceNames = new string[]
             {
-                "Expressway (Bundled)", "Dalamud Default", "Windows Font", "Custom File"
+                "Expressway (Bundled)", "Noto Sans (Dalamud Default)", "Windows Font", "Custom File"
             };
 
             _animationNames = new string[]
@@ -65,6 +71,16 @@ namespace TPie.Config
             {
                 "Cubic Out", "Quint Out", "Expo Out", "Back Out", "Elastic Out", "Linear"
             };
+        }
+
+        public override void PreDraw()
+        {
+            DrawHelper.PushAccentColors();
+        }
+
+        public override void PostDraw()
+        {
+            DrawHelper.PopAccentColors();
         }
 
         public override void OnClose()
@@ -102,8 +118,8 @@ namespace TPie.Config
                 ImGui.EndTabItem();
             }
 
-            // Rings
-            if (ImGui.BeginTabItem("Rings ##TPie_Settings"))
+            // Menus
+            if (ImGui.BeginTabItem("Menus ##TPie_Settings"))
             {
                 DrawRingsTab();
                 ImGui.EndTabItem();
@@ -308,29 +324,23 @@ namespace TPie.Config
                     }
                 }
 
-                if (Settings.FontSource != FontSourceMode.Dalamud)
+                ImGui.PushItemWidth(130 * _scale);
+                if (ImGui.SliderInt("Font Size##FontSize", ref Settings.FontSize, 8, 48, "%dpx"))
                 {
-                    ImGui.PushItemWidth(100 * _scale);
-                    int fontIndex = Math.Clamp(Settings.FontSize - 10, 0, _fontSizes.Length - 1);
-                    if (ImGui.Combo("Size##FontSize", ref fontIndex, _fontSizes, _fontSizes.Length))
-                    {
-                        Settings.FontSize = fontIndex + 10;
-                        FontsHelper.LoadFont();
-                    }
-                    ImGui.PopItemWidth();
+                    Settings.FontSize = Math.Clamp(Settings.FontSize, 8, 48);
+                }
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                {
+                    FontsHelper.LoadFont();
+                }
+                ImGui.PopItemWidth();
+                DrawHelper.SetTooltip("Drag or Ctrl+Click to enter any size (8-48px)");
 
-                    ImGui.SameLine(0, 12 * _scale);
-                    ImGui.PushItemWidth(85 * _scale);
-                    ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
-                    ImGui.PopItemWidth();
-                    DrawHelper.SetTooltip("Outline thickness in pixels (0 = no outline)");
-                }
-                else
-                {
-                    ImGui.PushItemWidth(100 * _scale);
-                    ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
-                    ImGui.PopItemWidth();
-                }
+                ImGui.SameLine(0, 14 * _scale);
+                ImGui.PushItemWidth(85 * _scale);
+                ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
+                ImGui.PopItemWidth();
+                DrawHelper.SetTooltip("Outline thickness in pixels (0 = no outline)");
 
                 ImGui.ColorEdit4("Text Color", ref Settings.TextColor, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar);
                 ImGui.SameLine(0, 16 * _scale);
@@ -446,25 +456,18 @@ namespace TPie.Config
 
         private void DrawRingsTab()
         {
-            // options
+            // toolbar
             DrawHelper.BeginSection();
             {
-                ImGui.Text("New");
-                ImGui.SameLine();
-                ImGui.PushFont(UiBuilder.IconFont);
-                if (ImGui.Button(FontAwesomeIcon.Plus.ToIconString()))
+                if (ImGui.Button("+ New Menu"))
                 {
-                    Ring newRing = new Ring($"Ring{Rings.Count + 1}", Vector4.One, new KeyBind(0), 150f, new Vector2(40));
+                    Ring newRing = new Ring($"Menu {Rings.Count + 1}", Vector4.One, new KeyBind(0), 150f, new Vector2(40));
                     Plugin.Settings.AddRing(newRing);
                 }
-                ImGui.PopFont();
-                DrawHelper.SetTooltip("Adds a new empty Ring");
+                DrawHelper.SetTooltip("Adds a new empty Menu");
 
-                ImGui.SameLine(0, 14 * _scale);
-                ImGui.Text("Import");
-                ImGui.SameLine();
-                ImGui.PushFont(UiBuilder.IconFont);
-                if (ImGui.Button(FontAwesomeIcon.Download.ToIconString()))
+                ImGui.SameLine(0, 8 * _scale);
+                if (ImGui.Button("Import Clipboard"))
                 {
                     string importString = ImGui.GetClipboardText();
                     List<Ring> newRings = ImportExportHelper.ImportRings(importString);
@@ -474,29 +477,16 @@ namespace TPie.Config
                         Plugin.Settings.AddRing(ring);
                     }
                 }
-                ImGui.PopFont();
-                DrawHelper.SetTooltip("Adds new Rings by importing them from the clipboard");
+                DrawHelper.SetTooltip("Imports menus from a TPie / Cherry Pie clipboard string");
 
-                ImGui.SameLine(0, 14 * _scale);
-                ImGui.Text("Export");
-                ImGui.SameLine();
-                ImGui.PushFont(UiBuilder.IconFont);
-                if (ImGui.Button(FontAwesomeIcon.Upload.ToIconString()))
-                {
-                    string exportString = ImportExportHelper.GenerateExportString(Rings);
-                    ImGui.SetClipboardText(exportString);
-                }
-                ImGui.PopFont();
-                DrawHelper.SetTooltip("Exports all Rings to the clipboard");
-
-                ImGui.SameLine(0, 14 * _scale);
+                ImGui.SameLine(0, 8 * _scale);
                 if (ImGui.Button("From TPie"))
                 {
                     _tpieSettingsPath = Settings.GetDefaultTPieSettingsPath();
                     _tpieImportStatus = "";
                     _openImportTPieModal = true;
                 }
-                DrawHelper.SetTooltip("Import rings and settings from an existing TPie Settings.json");
+                DrawHelper.SetTooltip("Import menus and settings from an existing TPie Settings.json");
             }
             DrawHelper.EndSection();
 
@@ -504,33 +494,87 @@ namespace TPie.Config
 
             var flags =
                 ImGuiTableFlags.RowBg |
-                ImGuiTableFlags.Borders |
                 ImGuiTableFlags.BordersOuter |
-                ImGuiTableFlags.BordersInner |
+                ImGuiTableFlags.BordersInnerH |
                 ImGuiTableFlags.ScrollY |
-                ImGuiTableFlags.SizingFixedSame;
+                ImGuiTableFlags.SizingStretchProp;
 
-            // rings
-            if (ImGui.BeginTable("##Rings_Table", 5, flags, Vector2.Zero))
+            if (_draggedMenuIndex >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
             {
-                ImGui.TableSetupColumn("Color", ImGuiTableColumnFlags.WidthStretch, 8, 0);
-                ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 25, 1);
-                ImGui.TableSetupColumn("Keybind", ImGuiTableColumnFlags.WidthStretch, 29, 2);
-                ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthStretch, 24, 3);
-                ImGui.TableSetupColumn("Move", ImGuiTableColumnFlags.WidthStretch, 14, 4);
+                _draggedMenuIndex = -1;
+                Settings.Save(Settings);
+            }
+
+            // menus
+            DrawHelper.PushTableStyle();
+            if (ImGui.BeginTable("##Menus_Table", 6, flags, Vector2.Zero))
+            {
+                ImGui.TableSetupColumn("##Grab", ImGuiTableColumnFlags.WidthFixed, 24 * _scale);
+                ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthFixed, 28 * _scale);
+                ImGui.TableSetupColumn("Color", ImGuiTableColumnFlags.WidthFixed, 30 * _scale);
+                ImGui.TableSetupColumn("Name", ImGuiTableColumnFlags.WidthStretch, 1.0f);
+                ImGui.TableSetupColumn("Keybind", ImGuiTableColumnFlags.WidthStretch, 0.9f);
+                ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 68 * _scale);
 
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
+
+                int swapTarget = -1;
 
                 for (int i = 0; i < Rings.Count; i++)
                 {
                     Ring ring = Rings[i];
 
                     ImGui.PushID(i);
-                    ImGui.TableNextRow(ImGuiTableRowFlags.None, 28);
+                    ImGui.TableNextRow(ImGuiTableRowFlags.None, 30 * _scale);
+
+                    if (_draggedMenuIndex == i)
+                    {
+                        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(ImGuiCol.TabActive) & 0x44FFFFFFu);
+                    }
+
+                    // grab handle
+                    if (ImGui.TableSetColumnIndex(0))
+                    {
+                        Vector2 rowStart = ImGui.GetCursorScreenPos();
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1, 1, 1, 0.1f));
+                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(1, 1, 1, 0.2f));
+                        ImGui.Button(FontAwesomeIcon.GripVertical.ToIconString(), new Vector2(20 * _scale, 24 * _scale));
+                        ImGui.PopStyleColor(3);
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Drag to reorder");
+
+                        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 2f))
+                        {
+                            _draggedMenuIndex = i;
+                        }
+
+                        if (_draggedMenuIndex >= 0 && _draggedMenuIndex != i)
+                        {
+                            float my = ImGui.GetMousePos().Y;
+                            if (my >= rowStart.Y && my <= rowStart.Y + 30 * _scale)
+                            {
+                                swapTarget = i;
+                            }
+                        }
+                    }
+
+                    // layout type icon (Pie vs Grid)
+                    if (ImGui.TableSetColumnIndex(1))
+                    {
+                        bool isGrid = ring.LayoutMode == RingLayoutMode.Grid;
+                        ImGui.AlignTextToFramePadding();
+                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 4 * _scale);
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        ImGui.TextUnformatted(isGrid ? FontAwesomeIcon.Th.ToIconString() : FontAwesomeIcon.ChartPie.ToIconString());
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip(isGrid ? "Grid menu" : "Pie menu");
+                    }
 
                     // color
-                    if (ImGui.TableSetColumnIndex(0))
+                    if (ImGui.TableSetColumnIndex(2))
                     {
                         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 3 * _scale);
 
@@ -542,22 +586,24 @@ namespace TPie.Config
                     }
 
                     // name
-                    if (ImGui.TableSetColumnIndex(1))
+                    if (ImGui.TableSetColumnIndex(3))
                     {
-                        ImGui.Text(ring.Name);
+                        ImGui.AlignTextToFramePadding();
+                        ImGui.TextUnformatted(ring.Name);
                     }
 
                     // keybind
-                    if (ImGui.TableSetColumnIndex(2))
+                    if (ImGui.TableSetColumnIndex(4))
                     {
-                        if (ImGui.Button(ring.KeyBind.Description(), new Vector2(100, 24)))
+                        float btnW = MathF.Max(60f * _scale, ImGui.GetContentRegionAvail().X);
+                        if (ImGui.Button(ring.KeyBind.Description(), new Vector2(btnW, 24 * _scale)))
                         {
                             Plugin.ShowKeyBindWindow(ImGui.GetMousePos(), ring);
                         }
                     }
 
                     // actions
-                    if (ImGui.TableSetColumnIndex(3))
+                    if (ImGui.TableSetColumnIndex(5))
                     {
                         ImGui.PushFont(UiBuilder.IconFont);
                         if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
@@ -565,21 +611,9 @@ namespace TPie.Config
                             Plugin.ShowRingSettingsWindow(RingWindowPos, ring);
                         }
                         ImGui.PopFont();
-                        DrawHelper.SetTooltip("Edit Elements");
+                        DrawHelper.SetTooltip("Edit Menu");
 
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 3 * _scale);
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        if (ImGui.Button(FontAwesomeIcon.Upload.ToIconString()))
-                        {
-                            string exportString = ImportExportHelper.GenerateExportString(ring);
-                            ImGui.SetClipboardText(exportString);
-                        }
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Export to clipboard");
-
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 3 * _scale);
+                        ImGui.SameLine(0, 6 * _scale);
                         ImGui.PushFont(UiBuilder.IconFont);
                         if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
                         {
@@ -589,57 +623,20 @@ namespace TPie.Config
                         DrawHelper.SetTooltip("Delete");
                     }
 
-                    // move
-                    if (ImGui.TableSetColumnIndex(4))
-                    {
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        if (ImGui.Button(FontAwesomeIcon.ArrowUp.ToIconString()))
-                        {
-                            Ring tmp = Rings[i];
-
-                            // circular?
-                            if (i == 0)
-                            {
-                                Rings.Remove(tmp);
-                                Rings.Add(tmp);
-                            }
-                            else
-                            {
-                                Rings[i] = Rings[i - 1];
-                                Rings[i - 1] = tmp;
-                            }
-                        }
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Move up");
-
-                        ImGui.SameLine();
-                        ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 3 * _scale);
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        if (ImGui.Button(FontAwesomeIcon.ArrowDown.ToIconString()))
-                        {
-                            Ring tmp = Rings[i];
-
-                            // circular?
-                            if (i == Rings.Count - 1)
-                            {
-                                Rings.Remove(tmp);
-                                Rings.Insert(0, tmp);
-                            }
-                            else
-                            {
-                                Rings[i] = Rings[i + 1];
-                                Rings[i + 1] = tmp;
-                            }
-                        }
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Move down");
-                    }
-
                     ImGui.PopID();
+                }
+
+                if (swapTarget >= 0 && _draggedMenuIndex >= 0 && _draggedMenuIndex < Rings.Count && swapTarget < Rings.Count)
+                {
+                    Ring moved = Rings[_draggedMenuIndex];
+                    Rings.RemoveAt(_draggedMenuIndex);
+                    Rings.Insert(swapTarget, moved);
+                    _draggedMenuIndex = swapTarget;
                 }
 
                 ImGui.EndTable();
             }
+            DrawHelper.PopTableStyle();
 
             if (_removingRing != null)
             {

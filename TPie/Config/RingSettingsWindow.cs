@@ -30,8 +30,9 @@ namespace TPie.Config
         }
 
         private int _selectedIndex = -1;
+        private int _draggedItemIndex = -1;
         private float _scale => ImGuiHelpers.GlobalScale;
-        private static readonly string[] _layoutNames = { "Radial", "Grid (Dropdown)" };
+        private static readonly string[] _layoutNames = { "Pie (Radial)", "Grid (Dropdown)" };
 
         private Vector2 _windowPos = Vector2.Zero;
         private Vector2 ItemWindowPos => _windowPos + new Vector2(450 * _scale, 0);
@@ -41,16 +42,28 @@ namespace TPie.Config
             Flags = ImGuiWindowFlags.NoCollapse;
             Size = new Vector2(480, 580);
             SizeCondition = ImGuiCond.FirstUseEver;
+            SizeConstraints = new WindowSizeConstraints
+            {
+                MinimumSize = new Vector2(400, 420),
+                MaximumSize = new Vector2(1200, 1200)
+            };
 
             PositionCondition = ImGuiCond.Appearing;
         }
 
         public override void PreDraw()
         {
+            DrawHelper.PushAccentColors();
+
             if (Ring == null || !Plugin.Settings.Rings.Contains(Ring))
             {
                 IsOpen = false;
             }
+        }
+
+        public override void PostDraw()
+        {
+            DrawHelper.PopAccentColors();
         }
 
         public override void Draw()
@@ -154,24 +167,33 @@ namespace TPie.Config
 
             ImGui.Spacing();
 
+            if (_draggedItemIndex >= 0 && !ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            {
+                _draggedItemIndex = -1;
+                Settings.Save(Plugin.Settings);
+            }
+
             // items
             var flags = ImGuiTableFlags.RowBg |
-                ImGuiTableFlags.Borders |
                 ImGuiTableFlags.BordersOuter |
-                ImGuiTableFlags.BordersInner |
+                ImGuiTableFlags.BordersInnerH |
                 ImGuiTableFlags.ScrollY |
-                ImGuiTableFlags.SizingFixedSame;
+                ImGuiTableFlags.SizingStretchProp;
 
             Vector2 avail = ImGui.GetContentRegionAvail();
             float tableW = MathF.Max(200f * _scale, avail.X - 34f * _scale);
             float tableH = MathF.Max(140f * _scale, avail.Y);
 
-            if (ImGui.BeginTable("##Item_Table", 4, flags, new Vector2(tableW, tableH)))
+            int swapItemTarget = -1;
+
+            DrawHelper.PushTableStyle();
+            if (ImGui.BeginTable("##Item_Table", 5, flags, new Vector2(tableW, tableH)))
             {
-                ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 22, 0);
-                ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthStretch, 8, 1);
-                ImGui.TableSetupColumn("Description", ImGuiTableColumnFlags.WidthStretch, 46, 2);
-                ImGui.TableSetupColumn("Quick Action", ImGuiTableColumnFlags.WidthStretch, 24, 3);
+                ImGui.TableSetupColumn("##Grab", ImGuiTableColumnFlags.WidthFixed, 22 * _scale);
+                ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 0.35f);
+                ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthFixed, 30 * _scale);
+                ImGui.TableSetupColumn("Description", ImGuiTableColumnFlags.WidthStretch, 1.0f);
+                ImGui.TableSetupColumn("Quick", ImGuiTableColumnFlags.WidthFixed, 42 * _scale);
 
                 ImGui.TableSetupScrollFreeze(0, 1);
                 ImGui.TableHeadersRow();
@@ -181,12 +203,45 @@ namespace TPie.Config
                     RingElement item = Ring.Items[i];
 
                     ImGui.PushID(i);
-                    ImGui.TableNextRow(ImGuiTableRowFlags.None, 28);
+                    ImGui.TableNextRow(ImGuiTableRowFlags.None, 28 * _scale);
 
-                    // type
+                    if (_draggedItemIndex == i)
+                    {
+                        ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(ImGuiCol.TabActive) & 0x44FFFFFFu);
+                    }
+
+                    // grab handle
                     if (ImGui.TableSetColumnIndex(0))
                     {
-                        if (ImGui.Selectable(item.UserFriendlyName(), _selectedIndex == i, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, 24)))
+                        Vector2 rowStart = ImGui.GetCursorScreenPos();
+                        ImGui.PushFont(UiBuilder.IconFont);
+                        ImGui.PushStyleColor(ImGuiCol.Button, Vector4.Zero);
+                        ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(1, 1, 1, 0.1f));
+                        ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(1, 1, 1, 0.2f));
+                        ImGui.Button(FontAwesomeIcon.GripVertical.ToIconString(), new Vector2(18 * _scale, 24 * _scale));
+                        ImGui.PopStyleColor(3);
+                        ImGui.PopFont();
+                        DrawHelper.SetTooltip("Drag to reorder (or drag directly in the preview)");
+
+                        if (ImGui.IsItemActive() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 2f))
+                        {
+                            _draggedItemIndex = i;
+                        }
+
+                        if (_draggedItemIndex >= 0 && _draggedItemIndex != i)
+                        {
+                            float my = ImGui.GetMousePos().Y;
+                            if (my >= rowStart.Y && my <= rowStart.Y + 28 * _scale)
+                            {
+                                swapItemTarget = i;
+                            }
+                        }
+                    }
+
+                    // type
+                    if (ImGui.TableSetColumnIndex(1))
+                    {
+                        if (ImGui.Selectable(item.UserFriendlyName(), _selectedIndex == i, ImGuiSelectableFlags.SpanAllColumns | ImGuiSelectableFlags.AllowItemOverlap, new Vector2(0, 24 * _scale)))
                         {
                             _selectedIndex = i;
                             ShowEditItemWindow();
@@ -194,18 +249,19 @@ namespace TPie.Config
                     }
 
                     // icon
-                    if (ImGui.TableSetColumnIndex(1))
+                    if (ImGui.TableSetColumnIndex(2))
                     {
                         ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(item.IconID, item.isHQ());
                         if (texture != null)
                         {
-                            ImGui.Image(texture.GetWrapOrEmpty().Handle, new Vector2(24));
+                            ImGui.Image(texture.GetWrapOrEmpty().Handle, new Vector2(24 * _scale));
                         }
                     }
 
                     // description
-                    if (ImGui.TableSetColumnIndex(2))
+                    if (ImGui.TableSetColumnIndex(3))
                     {
+                        ImGui.AlignTextToFramePadding();
                         bool valid = item.IsValid();
                         Vector4 c = valid ? Vector4.One : new(1, 0, 0, 1);
                         ImGui.TextColored(c, item.Description());
@@ -217,11 +273,11 @@ namespace TPie.Config
                     }
 
                     // quick action
-                    if (ImGui.TableSetColumnIndex(3))
+                    if (ImGui.TableSetColumnIndex(4))
                     {
                         if (item is not NestedRingElement)
                         {
-                            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 25);
+                            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 8 * _scale);
 
                             bool active = Ring.QuickActionIndex == i;
                             if (ImGui.Checkbox("", ref active))
@@ -234,8 +290,16 @@ namespace TPie.Config
                     ImGui.PopID();
                 }
 
+                if (swapItemTarget >= 0 && _draggedItemIndex >= 0)
+                {
+                    Ring.MoveItem(_draggedItemIndex, swapItemTarget);
+                    if (_selectedIndex == _draggedItemIndex) _selectedIndex = swapItemTarget;
+                    _draggedItemIndex = swapItemTarget;
+                }
+
                 ImGui.EndTable();
             }
+            DrawHelper.PopTableStyle();
 
             ImGui.SameLine();
             ImGui.BeginGroup();
@@ -272,66 +336,6 @@ namespace TPie.Config
                     }
                     ImGui.PopFont();
                     DrawHelper.SetTooltip("Delete");
-
-                    int count = Ring.Items.Count;
-                    if (count > 0 && _selectedIndex >= 0)
-                    {
-                        ImGui.Spacing();
-                        ImGui.Spacing();
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        if (ImGui.Button(FontAwesomeIcon.ArrowUp.ToIconString()))
-                        {
-                            var tmp = Ring.Items[_selectedIndex];
-                            bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
-
-                            if (_selectedIndex == 0)
-                            {
-                                Ring.Items.Remove(tmp);
-                                Ring.Items.Add(tmp);
-                                _selectedIndex = count - 1;
-                            }
-                            else
-                            {
-                                Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex - 1];
-                                Ring.Items[_selectedIndex - 1] = tmp;
-                                _selectedIndex--;
-                            }
-
-                            if (moveQuickActionIndex)
-                            {
-                                Ring.QuickActionIndex = _selectedIndex;
-                            }
-                        }
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Move up");
-
-                        ImGui.PushFont(UiBuilder.IconFont);
-                        if (ImGui.Button(FontAwesomeIcon.ArrowDown.ToIconString()))
-                        {
-                            var tmp = Ring.Items[_selectedIndex];
-                            bool moveQuickActionIndex = _selectedIndex == Ring.QuickActionIndex;
-
-                            if (_selectedIndex == count - 1)
-                            {
-                                Ring.Items.Remove(tmp);
-                                Ring.Items.Insert(0, tmp);
-                                _selectedIndex = 0;
-                            }
-                            else
-                            {
-                                Ring.Items[_selectedIndex] = Ring.Items[_selectedIndex + 1];
-                                Ring.Items[_selectedIndex + 1] = tmp;
-                                _selectedIndex++;
-                            }
-
-                            if (moveQuickActionIndex)
-                            {
-                                Ring.QuickActionIndex = _selectedIndex;
-                            }
-                        }
-                        ImGui.PopFont();
-                        DrawHelper.SetTooltip("Move down");
-                    }
                 }
             }
             ImGui.EndGroup();
@@ -379,7 +383,7 @@ namespace TPie.Config
                     elementToAdd = new EmoteElement();
                 }
 
-                if (ImGui.Selectable("Nested Ring"))
+                if (ImGui.Selectable("Nested Menu"))
                 {
                     elementToAdd = new NestedRingElement();
                 }

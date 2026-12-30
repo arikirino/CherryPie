@@ -46,36 +46,60 @@ namespace TPie.Helpers
         }
         public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, uint color, uint outlineColor, ImDrawListPtr drawList, int thickness = 1)
         {
+            if (string.IsNullOrEmpty(text)) return;
+
             FontsHelper.PushFont(scale);
 
             try
             {
-                if (centered)
+                if (centered && text.IndexOf('\n') >= 0)
                 {
-                    Vector2 size = ImGui.CalcTextSize(text);
-                    pos = pos - size / 2f;
-                }
+                    string[] lines = text.Split('\n');
+                    float lineHeight = ImGui.GetTextLineHeight();
+                    float totalHeight = lines.Length * lineHeight;
+                    float startY = pos.Y - totalHeight * 0.5f;
 
-                // outline
-                for (int i = 1; i < thickness + 1; i++)
+                    for (int li = 0; li < lines.Length; li++)
+                    {
+                        string line = lines[li].TrimEnd('\r');
+                        if (line.Length == 0) continue;
+                        Vector2 lineSize = ImGui.CalcTextSize(line);
+                        Vector2 linePos = new Vector2(pos.X - lineSize.X * 0.5f, startY + li * lineHeight);
+                        DrawSingleLineOutlined(line, linePos, color, outlineColor, drawList, thickness);
+                    }
+                }
+                else
                 {
-                    drawList.AddText(new Vector2(pos.X - i, pos.Y + i), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X, pos.Y + i), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X + i, pos.Y + i), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X - i, pos.Y), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X + i, pos.Y), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X - i, pos.Y - i), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X, pos.Y - i), outlineColor, text);
-                    drawList.AddText(new Vector2(pos.X + i, pos.Y - i), outlineColor, text);
-                }
+                    if (centered)
+                    {
+                        Vector2 size = ImGui.CalcTextSize(text);
+                        pos -= size * 0.5f;
+                    }
 
-                // text
-                drawList.AddText(new Vector2(pos.X, pos.Y), color, text);
-            } 
-            finally 
+                    DrawSingleLineOutlined(text, pos, color, outlineColor, drawList, thickness);
+                }
+            }
+            finally
             {
                 FontsHelper.PopFont();
             }
+        }
+
+        private static void DrawSingleLineOutlined(string text, Vector2 pos, uint color, uint outlineColor, ImDrawListPtr drawList, int thickness)
+        {
+            for (int i = 1; i < thickness + 1; i++)
+            {
+                drawList.AddText(new Vector2(pos.X - i, pos.Y + i), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X, pos.Y + i), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X + i, pos.Y + i), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X - i, pos.Y), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X + i, pos.Y), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X - i, pos.Y - i), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X, pos.Y - i), outlineColor, text);
+                drawList.AddText(new Vector2(pos.X + i, pos.Y - i), outlineColor, text);
+            }
+
+            drawList.AddText(pos, color, text);
         }
 
         public static void DrawCooldown(ActionType type, uint id, Vector2 position, Vector2 size, float scale, ImDrawListPtr drawList)
@@ -104,6 +128,47 @@ namespace TPie.Helpers
             DrawOutlinedText(GetCachedIntString(remaining), position, true, scale, drawList);
         }
 
+        public static void PushAccentColors()
+        {
+            Vector4 accent = ImGui.GetStyle().Colors[(int)ImGuiCol.TabActive];
+            if (accent.W < 0.2f)
+            {
+                accent = ImGui.GetStyle().Colors[(int)ImGuiCol.TitleBgActive];
+            }
+            accent.W = 1f;
+            Vector4 accentBright = new Vector4(
+                MathF.Min(1f, accent.X * 1.15f + 0.05f),
+                MathF.Min(1f, accent.Y * 1.15f + 0.05f),
+                MathF.Min(1f, accent.Z * 1.15f + 0.05f),
+                1f
+            );
+
+            ImGui.PushStyleColor(ImGuiCol.CheckMark, accentBright);
+            ImGui.PushStyleColor(ImGuiCol.SliderGrab, accent);
+            ImGui.PushStyleColor(ImGuiCol.SliderGrabActive, accentBright);
+        }
+
+        public static void PopAccentColors()
+        {
+            ImGui.PopStyleColor(3);
+        }
+
+        public static void PushTableStyle()
+        {
+            ImGui.PushStyleColor(ImGuiCol.TableHeaderBg, new Vector4(0.08f, 0.07f, 0.12f, 0.92f));
+            ImGui.PushStyleColor(ImGuiCol.TableRowBg, new Vector4(0.05f, 0.045f, 0.075f, 0.78f));
+            ImGui.PushStyleColor(ImGuiCol.TableRowBgAlt, new Vector4(0.075f, 0.065f, 0.11f, 0.82f));
+            ImGui.PushStyleColor(ImGuiCol.TableBorderLight, new Vector4(1f, 1f, 1f, 0.05f));
+            ImGui.PushStyleColor(ImGuiCol.TableBorderStrong, new Vector4(1f, 1f, 1f, 0.10f));
+            ImGui.PushStyleVar(ImGuiStyleVar.CellPadding, new Vector2(6f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale, 5f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale));
+        }
+
+        public static void PopTableStyle()
+        {
+            ImGui.PopStyleVar();
+            ImGui.PopStyleColor(5);
+        }
+
         public static void SetTooltip(string message)
         {
             if (ImGui.IsItemHovered())
@@ -122,10 +187,12 @@ namespace TPie.Helpers
         {
             if (!string.IsNullOrEmpty(title))
             {
+                ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.76f, 0.73f, 0.84f, 1f));
                 ImGui.TextUnformatted(title);
+                ImGui.PopStyleColor();
             }
 
-            float pad = 8f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+            float pad = 10f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
             _sectionPad = pad;
             _sectionMin = ImGui.GetCursorScreenPos();
 
@@ -149,19 +216,15 @@ namespace TPie.Helpers
             ImDrawListPtr dl = ImGui.GetWindowDrawList();
             dl.ChannelsSetCurrent(0);
 
-            float rounding = ImGui.GetStyle().ChildRounding;
-            if (rounding < 2f) rounding = 4f;
-            uint bgCol = ImGui.GetColorU32(ImGuiCol.ChildBg);
-            uint borderCol = ImGui.GetColorU32(ImGuiCol.Border);
+            float rounding = 8f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+            uint bgCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0.055f, 0.048f, 0.082f, 0.72f));
+            uint borderCol = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, 0.08f));
 
-            if ((bgCol & 0xFF000000u) != 0)
-            {
-                dl.AddRectFilled(_sectionMin, boxMax, bgCol, rounding);
-            }
+            dl.AddRectFilled(_sectionMin, boxMax, bgCol, rounding);
             dl.AddRect(_sectionMin, boxMax, borderCol, rounding);
             dl.ChannelsMerge();
 
-            ImGui.SetCursorScreenPos(new Vector2(_sectionMin.X, boxMax.Y + ImGui.GetStyle().ItemSpacing.Y));
+            ImGui.SetCursorScreenPos(new Vector2(_sectionMin.X, boxMax.Y + 8f * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale));
         }
 
         public static (bool, bool) DrawConfirmationModal(string title, params string[] textLines)

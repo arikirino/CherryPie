@@ -2,6 +2,7 @@
 using Dalamud.Interface.Windowing;
 using Dalamud.Bindings.ImGui;
 using System.Numerics;
+using TPie.Helpers;
 using TPie.Models;
 using TPie.Models.Elements;
 
@@ -19,8 +20,9 @@ namespace TPie.Config
 
         public RingElementWindow(string name) : base(name)
         {
-            Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(300, 420);
+            Flags = ImGuiWindowFlags.NoCollapse;
+            Size = new Vector2(320, 460);
+            SizeCondition = ImGuiCond.FirstUseEver;
 
             PositionCondition = ImGuiCond.Appearing;
         }
@@ -46,6 +48,8 @@ namespace TPie.Config
 
         public override void PreDraw()
         {
+            DrawHelper.PushAccentColors();
+
             if (Ring != null)
             {
                 Settings settings = Plugin.Settings;
@@ -61,6 +65,11 @@ namespace TPie.Config
                     return;
                 }
             }
+        }
+
+        public override void PostDraw()
+        {
+            DrawHelper.PopAccentColors();
         }
     }
 }

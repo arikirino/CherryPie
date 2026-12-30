@@ -62,8 +62,21 @@ namespace TPie.Helpers
             ClearFont();
 
             Settings s = Plugin.Settings;
+            int fontSize = Math.Clamp(s.FontSize, 10, 48);
+
             if (!s.UseCustomFont || s.FontSource == FontSourceMode.Dalamud)
             {
+                try
+                {
+                    DefaultFont = Plugin.UiBuilder.FontAtlas.NewDelegateFontHandle(
+                        e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(fontSize))
+                    );
+                    DefaultFontBuilt = true;
+                }
+                catch (Exception e)
+                {
+                    Plugin.Logger.Error("Dalamud default font failed to load: " + e.Message);
+                }
                 return;
             }
 
@@ -76,7 +89,6 @@ namespace TPie.Helpers
 
             try
             {
-                int fontSize = Math.Clamp(s.FontSize, 10, 48);
                 DefaultFont = Plugin.UiBuilder.FontAtlas.NewDelegateFontHandle(
                     e => e.OnPreBuild(
                         tk => tk.AddFontFromFile(
@@ -122,7 +134,7 @@ namespace TPie.Helpers
             _fontPushed = false;
             ImGui.SetWindowFontScale(scale);
 
-            if (!DefaultFontBuilt || !Plugin.Settings.UseCustomFont || Plugin.Settings.FontSource == FontSourceMode.Dalamud)
+            if (!DefaultFontBuilt)
             {
                 return;
             }

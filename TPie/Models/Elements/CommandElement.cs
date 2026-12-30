@@ -24,12 +24,30 @@ namespace TPie.Models.Elements
 
         public override string Description()
         {
-            return $"{Name} ({Command})";
+            string flatName = Name.Replace("\r", "").Replace("\n", " ");
+            string flatCmd = Command.Replace("\r", "").Replace("\n", " ; ");
+            return $"{flatName} ({flatCmd})";
         }
 
         public override void ExecuteAction()
         {
-            Chat.ExecuteCommand(Command);
+            if (string.IsNullOrWhiteSpace(Command)) return;
+
+            if (Command.IndexOf('\n') < 0)
+            {
+                Chat.ExecuteCommand(Command.Trim());
+                return;
+            }
+
+            string[] lines = Command.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.StartsWith('/'))
+                {
+                    Chat.ExecuteCommand(line);
+                }
+            }
         }
 
         public override string InvalidReason()
@@ -39,7 +57,8 @@ namespace TPie.Models.Elements
 
         public override bool IsValid()
         {
-            return Command.StartsWith("/");
+            if (string.IsNullOrWhiteSpace(Command)) return false;
+            return Command.TrimStart().StartsWith('/');
         }
 
         public override void Draw(Vector2 position, Vector2 size, float scale, bool selected, uint color, float alpha, bool tooltip, ImDrawListPtr drawList)

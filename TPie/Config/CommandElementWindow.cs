@@ -55,25 +55,28 @@ namespace TPie.Config
 
             ImGui.PushItemWidth(210 * _scale);
 
-            // name
+            // name (multiline supported: press Enter for a second line on the icon)
             FocusIfNeeded();
-            if (ImGui.InputText("Name ##Command", ref _inputText, 100))
+            float multiH = ImGui.GetTextLineHeight() * 2.4f + 8f * _scale;
+            if (ImGui.InputTextMultiline("Name ##Command", ref _inputText, 200, new Vector2(210 * _scale, multiH)))
             {
                 CommandElement.Name = _inputText;
             }
+            DrawHelper.SetTooltip("Press Enter to add multiple lines of text on the button.");
 
-            // command with live autocomplete
+            // command with live autocomplete (supports multiple /commands, one per line)
             if (_refocusCommandInput)
             {
                 ImGui.SetKeyboardFocusHere(0);
                 _refocusCommandInput = false;
             }
 
-            if (ImGui.InputText("Command ##Command", ref _commandInputText, 256))
+            if (ImGui.InputTextMultiline("Command ##Command", ref _commandInputText, 512, new Vector2(210 * _scale, multiH)))
             {
                 CommandElement.Command = _commandInputText;
                 _dismissedAutocomplete = false;
             }
+            DrawHelper.SetTooltip("Supports multiple slash commands (one per line).");
 
             bool commandFocused = ImGui.IsItemActive();
             ImGui.PopItemWidth();
@@ -153,12 +156,15 @@ namespace TPie.Config
 
         private void UpdateAndDrawAutocomplete(bool commandFocused)
         {
+            int lastNewLine = _commandInputText.LastIndexOf('\n');
+            string activeLine = lastNewLine >= 0 ? _commandInputText[(lastNewLine + 1)..] : _commandInputText;
+
             if (_commandInputText != _lastCompletedFor)
             {
                 _lastCompletedFor = _commandInputText;
-                _completion = CommandCompleter.Instance.Find(_commandInputText);
+                _completion = CommandCompleter.Instance.Find(activeLine);
                 if (_completion.Items.Count == 1 &&
-                    _completion.Items[0].Insert.Trim().Equals(_commandInputText[_completion.Start..].Trim(), StringComparison.OrdinalIgnoreCase))
+                    _completion.Items[0].Insert.Trim().Equals(activeLine[_completion.Start..].Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     _completion = CommandCompletionResult.Empty;
                 }
@@ -274,7 +280,8 @@ namespace TPie.Config
             if (CommandElement == null || index < 0 || index >= _completion.Items.Count) return;
 
             CommandSuggestion s = _completion.Items[index];
-            int start = Math.Clamp(_completion.Start, 0, _commandInputText.Length);
+            int lineStart = _commandInputText.LastIndexOf('\n') + 1;
+            int start = Math.Clamp(lineStart + _completion.Start, lineStart, _commandInputText.Length);
             _commandInputText = _commandInputText[..start] + s.Insert;
             CommandElement.Command = _commandInputText;
 

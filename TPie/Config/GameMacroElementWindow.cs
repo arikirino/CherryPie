@@ -53,12 +53,15 @@ namespace TPie.Config
 
             ImGui.PushItemWidth(210 * _scale);
 
-            // name
+            // name (multiline supported)
             FocusIfNeeded();
-            if (ImGui.InputText("Name ##GameMacro", ref _inputText, 100))
+            float multiH = ImGui.GetTextLineHeight() * 2.4f + 8f * _scale;
+            if (ImGui.InputTextMultiline("Name ##GameMacro", ref _inputText, 200, new Vector2(210 * _scale, multiH)))
             {
                 GameMacroElement.Name = _inputText;
             }
+            DrawHelper.SetTooltip("Press Enter to add multiple lines of text on the button.");
+            ImGui.PopItemWidth();
 
             // id
             ImGui.PushItemWidth(100 * _scale);
@@ -66,12 +69,12 @@ namespace TPie.Config
             {
                 GameMacroElement.Identifier = _macroId;
             }
+            ImGui.PopItemWidth();
 
             ImGui.SameLine();
             ImGui.Checkbox("Shared", ref GameMacroElement.IsShared);
 
-            ImGui.NewLine();
-            ImGui.NewLine();
+            ImGui.Spacing();
 
             // icon id
             ImGui.PushItemWidth(154 * _scale);
@@ -89,6 +92,7 @@ namespace TPie.Config
                     GameMacroElement.IconID = 0;
                 }
             }
+            ImGui.PopItemWidth();
 
             ImGui.SameLine();
             ImGui.PushFont(UiBuilder.IconFont);

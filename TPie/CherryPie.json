@@ -8,5 +8,5 @@
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.4.1.0\n- Removed per-section scrollbars in Settings and Ring Settings using auto-resizing section cards and resizable windows.\n\n# 1.4.0.0\n- Added 'Center Grid on Cursor' option under General -> Position to summon Grid menus centered on the mouse instead of beside it.\n\n# 1.3.1.0\n- Opening a nested ring no longer moves the cursor.\n\n# 1.3.0.0\n- Added Appearance tab with full Font customization and Grid background styling."
+  "Changelog": "# 1.5.0.0\n- Drag and reorder icons directly inside the live Pie/Grid preview (and via grab handles in the item & menu lists; removed up/down arrow buttons).\n- Added Noto Sans (Dalamud Default) with full font size control (10-40px).\n- Added multi-line text labels on Command & Game Macro buttons (plus multi-line slash command execution).\n- Added tactile press-bounce & flash animation when clicking buttons.\n- Checkmarks and slider handles now follow Dalamud's accent color.\n- Renamed 'Rings' to 'Menus' with Pie/Grid layout icons and fixed column sizing/resizability."
 }

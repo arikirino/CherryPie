@@ -11,9 +11,9 @@
 	<PropertyGroup>
 		<AssemblyName>CherryPie</AssemblyName>
 		<PluginName>CherryPie</PluginName>
-		<AssemblyVersion>1.4.1.0</AssemblyVersion>
-		<FileVersion>1.4.1.0</FileVersion>
-		<InformationalVersion>1.4.1.0</InformationalVersion>
+		<AssemblyVersion>1.5.0.0</AssemblyVersion>
+		<FileVersion>1.5.0.0</FileVersion>
+		<InformationalVersion>1.5.0.0</InformationalVersion>
 	</PropertyGroup>
 
 	<!-- Build Configuration -->

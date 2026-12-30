@@ -199,14 +199,14 @@ namespace TPie
         private void CreateWindows()
         {
             _settingsWindow = new SettingsWindow("Cherry Pie Settings");
-            _ringSettingsWindow = new RingSettingsWindow("Ring Settings");
+            _ringSettingsWindow = new RingSettingsWindow("Menu Settings");
             _actionElementWindow = new ActionElementWindow("Edit Action");
             _itemElementWindow = new ItemElementWindow("Edit Item");
             _gearSetElementWindow = new GearSetElementWindow("Edit Gear Set");
             _emoteElementWindow = new EmoteElementWindow("Edit Emote");
             _commandElementWindow = new CommandElementWindow("Edit Command");
             _gameMacroElementWindow = new GameMacroElementWindow("Edit Game Macro");
-            _nestedRingElementWindow = new NestedRingElementWindow("Edit Nested Ring");
+            _nestedRingElementWindow = new NestedRingElementWindow("Edit Nested Menu");
             _iconBrowserWindow = new IconBrowserWindow("Icon Picker");
             _keyBindWindow = new KeyBindWindow("Edit Keybind");
 

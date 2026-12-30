@@ -80,6 +80,7 @@ namespace TPie.Models
 
         private int _selectedIndex = -1;
         private int _lastClickedIndex = -1;
+        private int _previewDragIndex = -1;
         private double _selectionStartTime = -1;
         private bool _quickActionSelected = false;
         private bool _canExecuteAction = true;
@@ -93,6 +94,7 @@ namespace TPie.Models
         private float[] _itemsAlpha = Array.Empty<float>();
         private float[] _itemsAnimScales = Array.Empty<float>();
         private float[] _currentItemScales = Array.Empty<float>();
+        private double[] _clickPulseTimes = Array.Empty<double>();
         private Vector2[] _itemPositions = Array.Empty<Vector2>();
         private float[] _itemScales = Array.Empty<float>();
         private Vector2 _currentLineEndPos = Vector2.Zero;
@@ -123,8 +125,60 @@ namespace TPie.Models
 
         public void EndPreview()
         {
+            _previewDragIndex = -1;
             SetAnimState(AnimationState.Closed);
             Previewing = false;
+        }
+
+        public void MoveItem(int fromIndex, int toIndex)
+        {
+            if (fromIndex == toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= Items.Count || toIndex >= Items.Count)
+                return;
+
+            RingElement? quickAction = (QuickActionIndex >= 0 && QuickActionIndex < Items.Count) ? Items[QuickActionIndex] : null;
+            RingElement moved = Items[fromIndex];
+            Items.RemoveAt(fromIndex);
+            Items.Insert(toIndex, moved);
+
+            if (quickAction != null)
+            {
+                QuickActionIndex = Items.IndexOf(quickAction);
+            }
+        }
+
+        private void HandlePreviewDrag(int hoveredIndex)
+        {
+            if (_previewDragIndex < 0)
+            {
+                if (hoveredIndex >= 0 && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                {
+                    _previewDragIndex = hoveredIndex;
+                }
+                return;
+            }
+
+            if (ImGui.IsMouseDown(ImGuiMouseButton.Left))
+            {
+                if (hoveredIndex >= 0 &&
+                    hoveredIndex != _previewDragIndex &&
+                    _previewDragIndex < _validItems.Count &&
+                    hoveredIndex < _validItems.Count)
+                {
+                    int fromRaw = Items.IndexOf(_validItems[_previewDragIndex]);
+                    int toRaw = Items.IndexOf(_validItems[hoveredIndex]);
+                    if (fromRaw >= 0 && toRaw >= 0)
+                    {
+                        MoveItem(fromRaw, toRaw);
+                        RefreshValidItems();
+                        _previewDragIndex = hoveredIndex;
+                    }
+                }
+            }
+            else
+            {
+                _previewDragIndex = -1;
+                Settings.Save(Plugin.Settings);
+            }
         }
 
         private void RefreshValidItems()
@@ -298,8 +352,8 @@ namespace TPie.Models
 
             ImGui.PushStyleVar(ImGuiStyleVar.WindowBorderSize, 0);
 
-            ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
-            if (Previewing || (!Plugin.Settings.EnableQuickSettings && !CurrentKeybind().Toggle))
+            ImGuiWindowFlags flags = ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoFocusOnAppearing;
+            if (!Previewing && !Plugin.Settings.EnableQuickSettings && !CurrentKeybind().Toggle)
             {
                 flags |= ImGuiWindowFlags.NoInputs;
             }
@@ -425,14 +479,31 @@ namespace TPie.Models
             }
 
             // items
+            int previewHovered = -1;
+            if (Previewing)
+            {
+                float bestDist = float.MaxValue;
+                for (int i = 0; i < count; i++)
+                {
+                    float dist = (itemPositions[i] - mousePos).Length();
+                    if (dist <= MathF.Max(ItemSize.X, ItemSize.Y) * 0.65f && dist < bestDist)
+                    {
+                        bestDist = dist;
+                        previewHovered = i;
+                    }
+                }
+                HandlePreviewDrag(previewHovered);
+            }
+
             float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
             for (int i = 0; i < count; i++)
             {
+                bool isDragged = Previewing && i == _previewDragIndex;
                 bool selected =
                     DrawSelectionBackground && !Previewing &&
                     _animState == AnimationState.Opened && i == _selectedIndex;
 
-                float targetHoverScale = 1f;
+                float targetHoverScale = isDragged ? 1.15f : 1f;
                 if (!Previewing && Plugin.Settings.AnimateIconSizes)
                 {
                     float proxT = Math.Clamp(itemScales[i] - 1f, 0f, 1f);
@@ -444,7 +515,7 @@ namespace TPie.Models
                 _currentItemScales[i] = EasingHelper.Damp(_currentItemScales[i], targetHoverScale, 18f, dt);
                 float finalScale = Math.Max(0.01f, _currentItemScales[i] * _itemsAnimScales[i]);
 
-                _validItems[i].Draw(itemPositions[i], ItemSize, finalScale, selected, _baseColor, _itemsAlpha[i], ShowTooltips, drawList);
+                _validItems[i].Draw(itemPositions[i], ItemSize, finalScale, selected || isDragged, _baseColor, _itemsAlpha[i], ShowTooltips, drawList);
             }
 
             // quick action
@@ -533,11 +604,6 @@ namespace TPie.Models
                 ImGuiWindowFlags.NoScrollWithMouse |
                 ImGuiWindowFlags.NoFocusOnAppearing;
 
-            if (Previewing)
-            {
-                flags |= ImGuiWindowFlags.NoInputs;
-            }
-
             if (!ImGui.Begin($"CherryPie_Grid_{id}", flags))
             {
                 ImGui.End();
@@ -596,6 +662,7 @@ namespace TPie.Models
 
             int previousSelection = _selectedIndex;
             _selectedIndex = -1;
+            int previewHovered = -1;
 
             bool canInteract = !Previewing && (_animState == AnimationState.Opened || _animState == AnimationState.Opening);
 
@@ -614,15 +681,21 @@ namespace TPie.Models
                 float cy = drawPanelPos.Y + outerPad + row * (ItemSize.Y + pad) + ItemSize.Y * 0.5f;
                 _itemPositions[i] = new Vector2(cx, cy);
 
-                if (canInteract)
+                if (canInteract || Previewing)
                 {
                     Vector2 min = new Vector2(cx - ItemSize.X * 0.5f - pad * 0.35f, cy - ItemSize.Y * 0.5f - pad * 0.35f);
                     Vector2 max = new Vector2(cx + ItemSize.X * 0.5f + pad * 0.35f, cy + ItemSize.Y * 0.5f + pad * 0.35f);
                     if (mousePos.X >= min.X && mousePos.X <= max.X && mousePos.Y >= min.Y && mousePos.Y <= max.Y)
                     {
-                        _selectedIndex = i;
+                        if (Previewing) previewHovered = i;
+                        else _selectedIndex = i;
                     }
                 }
+            }
+
+            if (Previewing)
+            {
+                HandlePreviewDrag(previewHovered);
             }
 
             if (previousSelection != _selectedIndex)
@@ -639,6 +712,11 @@ namespace TPie.Models
             // - Hold (quick-cast) mode: executes the item while keeping the window open!
             if (canInteract && _selectedIndex >= 0 && _selectedIndex < count && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
             {
+                if (_clickPulseTimes.Length > _selectedIndex)
+                {
+                    _clickPulseTimes[_selectedIndex] = now;
+                }
+
                 RingElement clicked = _validItems[_selectedIndex];
                 if (clicked is NestedRingElement nested && nested.GetRing() is Ring targetRing)
                 {
@@ -663,31 +741,67 @@ namespace TPie.Models
                 }
             }
 
-            // Second pass: draw non-selected tiles first, then hovered tile on top so hover zoom never clips under neighbors
+            // Second pass: draw non-selected tiles first, then hovered/dragged tile on top so hover zoom never clips under neighbors
             for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i < count; i++)
                 {
+                    bool isDragged = Previewing && i == _previewDragIndex;
+                    bool isPreviewHover = Previewing && i == previewHovered && _previewDragIndex < 0;
                     bool selected = !Previewing && i == _selectedIndex;
-                    if ((pass == 0 && selected) || (pass == 1 && !selected)) continue;
+                    bool topPass = selected || isDragged;
+                    if ((pass == 0 && topPass) || (pass == 1 && !topPass)) continue;
 
-                    float targetScale = (!Previewing && Plugin.Settings.AnimateIconSizes && selected) ? hoverMax : 1f;
+                    float targetScale = isDragged
+                        ? 1.15f
+                        : (isPreviewHover ? 1.06f : ((!Previewing && Plugin.Settings.AnimateIconSizes && selected) ? hoverMax : 1f));
                     _currentItemScales[i] = EasingHelper.Damp(_currentItemScales[i], targetScale, 20f, dt);
+
+                    // Tactile click press-bounce + flash pulse
+                    float clickScaleMul = 1f;
+                    float clickFlashAlpha = 0f;
+                    if (_clickPulseTimes.Length > i && _clickPulseTimes[i] > 0)
+                    {
+                        float age = (float)(now - _clickPulseTimes[i]);
+                        const float pulseDuration = 0.18f;
+                        if (age >= pulseDuration)
+                        {
+                            _clickPulseTimes[i] = -1;
+                        }
+                        else
+                        {
+                            float t = age / pulseDuration;
+                            clickScaleMul = 1f - 0.14f * MathF.Sin(t * MathF.PI);
+                            clickFlashAlpha = (1f - t) * 0.42f;
+                        }
+                    }
 
                     float animScale = _itemsAnimScales.Length > i ? _itemsAnimScales[i] : 1f;
                     float alpha = _itemsAlpha.Length > i ? _itemsAlpha[i] : panelAlpha;
-                    float finalScale = Math.Max(0.01f, _currentItemScales[i] * animScale);
+                    float finalScale = Math.Max(0.01f, _currentItemScales[i] * animScale * clickScaleMul);
 
                     _validItems[i].Draw(
                         _itemPositions[i],
                         ItemSize,
                         finalScale,
-                        DrawSelectionBackground && selected,
+                        (DrawSelectionBackground && selected) || isDragged,
                         _baseColor,
                         alpha,
-                        ShowTooltips,
+                        ShowTooltips && !Previewing,
                         drawList
                     );
+
+                    if (clickFlashAlpha > 0.001f)
+                    {
+                        Vector2 half = (ItemSize * finalScale) * 0.5f;
+                        uint flashCol = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, clickFlashAlpha));
+                        drawList.AddRectFilled(
+                            _itemPositions[i] - half,
+                            _itemPositions[i] + half,
+                            flashCol,
+                            _validItems[i].Border.Radius * finalScale
+                        );
+                    }
                 }
             }
 
@@ -810,10 +924,12 @@ namespace TPie.Models
                 _itemsAlpha = count == 0 ? Array.Empty<float>() : new float[count];
                 _itemsAnimScales = count == 0 ? Array.Empty<float>() : new float[count];
                 _currentItemScales = count == 0 ? Array.Empty<float>() : new float[count];
+                _clickPulseTimes = count == 0 ? Array.Empty<double>() : new double[count];
                 for (int i = 0; i < count; i++)
                 {
                     _itemsAnimScales[i] = 1f;
                     _currentItemScales[i] = 1f;
+                    _clickPulseTimes[i] = -1;
                 }
             }
 
