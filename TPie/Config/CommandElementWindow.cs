@@ -141,13 +141,7 @@ namespace TPie.Config
 
             // draw text
             ImGui.Spacing();
-            ImGui.Checkbox("Draw Text", ref CommandElement.DrawText);
-
-            if (CommandElement.DrawText)
-            {
-                ImGui.SameLine();
-                ImGui.Checkbox("Only When Selected", ref CommandElement.DrawTextOnlyWhenSelected);
-            }
+            DrawTextDisplayOptions(ref CommandElement.DrawText, ref CommandElement.DrawTextOnlyWhenSelected);
 
             // border
             ImGui.Spacing();

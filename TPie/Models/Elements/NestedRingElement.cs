@@ -10,6 +10,7 @@ namespace TPie.Models.Elements
         public string RingName;
         public float ActivationTime;
         public bool DrawText;
+        public bool DrawTextOnlyWhenSelected;
         public bool KeepCenter;
         public bool ClickToActivate;
 
@@ -51,7 +52,7 @@ namespace TPie.Models.Elements
             base.Draw(position, size, scale, selected, color, alpha, tooltip, drawList);
 
             // name
-            if (DrawText)
+            if (DrawText && (!DrawTextOnlyWhenSelected || selected))
             {
                 DrawHelper.DrawOutlinedText(RingName, position, true, scale, drawList, null, alpha);
             }

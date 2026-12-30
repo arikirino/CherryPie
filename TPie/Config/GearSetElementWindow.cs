@@ -142,14 +142,8 @@ namespace TPie.Config
             ImGui.EndChild();
 
             // draw text
-            ImGui.NewLine();
-            ImGui.Checkbox("Draw Text", ref GearSetElement.DrawText);
-
-            if (GearSetElement.DrawText)
-            {
-                ImGui.SameLine();
-                ImGui.Checkbox("Only When Selected", ref GearSetElement.DrawTextOnlyWhenSelected);
-            }
+            ImGui.Spacing();
+            DrawTextDisplayOptions(ref GearSetElement.DrawText, ref GearSetElement.DrawTextOnlyWhenSelected);
 
             // border
             ImGui.NewLine();

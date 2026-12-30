@@ -131,14 +131,8 @@ namespace TPie.Config
             }
 
             // draw text
-            ImGui.NewLine();
-            ImGui.Checkbox("Draw Text", ref GameMacroElement.DrawText);
-
-            if (GameMacroElement.DrawText)
-            {
-                ImGui.SameLine();
-                ImGui.Checkbox("Only When Selected", ref GameMacroElement.DrawTextOnlyWhenSelected);
-            }
+            ImGui.Spacing();
+            DrawTextDisplayOptions(ref GameMacroElement.DrawText, ref GameMacroElement.DrawTextOnlyWhenSelected);
 
             // border
             ImGui.NewLine();

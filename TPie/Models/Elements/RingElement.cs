@@ -173,11 +173,13 @@ namespace TPie.Models.Elements
                         float activationTime = jo.Value<float>("ActivationTime");
                         activationTime = activationTime == 0 ? 1 : activationTime;
                         bool drawText = jo.GetValue("DrawText") != null ? jo.Value<bool>("DrawText") : true;
+                        bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null ? jo.Value<bool>("DrawTextOnlyWhenSelected") : false;
                         bool keepCenter = jo.GetValue("KeepCenter") != null ? jo.Value<bool>("KeepCenter") : true;
                         bool clickToActivate = jo.GetValue("ClickToActivate") != null ? jo.Value<bool>("ClickToActivate") : false;
                         uint iconId = jo.Value<uint>("IconID");
 
                         NestedRingElement element = new NestedRingElement(ringName, activationTime, drawText, keepCenter, clickToActivate, iconId);
+                        element.DrawTextOnlyWhenSelected = drawTextOnlyWhenSelected;
                         element.Border = border;
                         return element;
                     }

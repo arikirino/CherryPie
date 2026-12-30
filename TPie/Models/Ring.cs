@@ -163,6 +163,38 @@ namespace TPie.Models
             }
         }
 
+        public void ApplyTextDisplayToAll(bool drawText, bool onlyWhenSelected)
+        {
+            for (int i = 0; i < Items.Count; i++)
+            {
+                switch (Items[i])
+                {
+                    case CommandElement c:
+                        c.DrawText = drawText;
+                        c.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
+                    case GameMacroElement m:
+                        m.DrawText = drawText;
+                        m.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
+                    case EmoteElement e:
+                        e.DrawText = drawText;
+                        e.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
+                    case GearSetElement g:
+                        g.DrawText = drawText;
+                        g.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
+                    case NestedRingElement n:
+                        n.DrawText = drawText;
+                        n.DrawTextOnlyWhenSelected = onlyWhenSelected;
+                        break;
+                }
+            }
+
+            Settings.Save(Plugin.Settings);
+        }
+
         private void HandlePreviewDrag(int hoveredIndex)
         {
             if (_previewDragIndex < 0)

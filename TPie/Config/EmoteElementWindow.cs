@@ -106,14 +106,8 @@ namespace TPie.Config
             ImGui.EndChild();
 
             // draw text
-            ImGui.NewLine();
-            ImGui.Checkbox("Draw Text", ref EmoteElement.DrawText);
-
-            if (EmoteElement.DrawText)
-            {
-                ImGui.SameLine();
-                ImGui.Checkbox("Only When Selected", ref EmoteElement.DrawTextOnlyWhenSelected);
-            }
+            ImGui.Spacing();
+            DrawTextDisplayOptions(ref EmoteElement.DrawText, ref EmoteElement.DrawTextOnlyWhenSelected);
 
             // border
             ImGui.NewLine();

@@ -46,6 +46,26 @@ namespace TPie.Config
             }
         }
 
+        protected void DrawTextDisplayOptions(ref bool drawText, ref bool onlyWhenHovered)
+        {
+            ImGui.Checkbox("Draw Text", ref drawText);
+
+            if (drawText)
+            {
+                ImGui.SameLine();
+                ImGui.Checkbox("Only When Hovered", ref onlyWhenHovered);
+            }
+
+            if (Ring != null)
+            {
+                if (ImGui.SmallButton("Apply text setting to all in menu"))
+                {
+                    Ring.ApplyTextDisplayToAll(drawText, onlyWhenHovered);
+                }
+                DrawHelper.SetTooltip("Applies 'Draw Text' and 'Only When Hovered' to every button in this menu.");
+            }
+        }
+
         public override void PreDraw()
         {
             DrawHelper.PushAccentColors();
