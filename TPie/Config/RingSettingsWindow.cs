@@ -162,6 +162,11 @@ namespace TPie.Config
                         DrawHelper.SetTooltip("When enabled, hovering on a item and closing the ring will not execute the hovered action.");
                     }
                 }
+                else
+                {
+                    ImGui.Checkbox("Quick-cast on key release", ref Ring.QuickCastOnRelease);
+                    DrawHelper.SetTooltip("When enabled, releasing the shortcut key triggers the hovered button. Disable to only trigger buttons on click.");
+                }
             }
             DrawHelper.EndSection();
 

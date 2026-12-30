@@ -24,6 +24,7 @@ namespace TPie.Models
         public int GridColumns = 4;
         public float GridPadding = 8f;
         public bool GridCloseOnClick = false;
+        public bool QuickCastOnRelease = true;
         public float Rotation;
         public float Radius;
         public Vector2 ItemSize;
@@ -245,15 +246,15 @@ namespace TPie.Models
             }
 
             RefreshValidItems();
-            if (LayoutMode == RingLayoutMode.Grid)
+            if (currentKeyBind.Toggle)
             {
                 // Grid in Toggle mode executes on click, not on close.
-                // Grid in Hold mode executes hovered item on key release (quick-cast).
-                _canExecuteAction = !currentKeyBind.Toggle;
+                _canExecuteAction = LayoutMode == RingLayoutMode.Radial && !PreventActionOnClose;
             }
             else
             {
-                _canExecuteAction = !KeyBind.Toggle || !PreventActionOnClose;
+                // Hold mode: only trigger hovered button on key release if QuickCastOnRelease is enabled.
+                _canExecuteAction = QuickCastOnRelease;
             }
 
             IsActive = _validItems.Count > 0;
