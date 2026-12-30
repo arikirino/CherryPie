@@ -487,7 +487,7 @@ namespace TPie.Models
             Vector2 screenSize = ImGui.GetMainViewport().Size;
 
             Vector2 panelPos;
-            if (Previewing || !Plugin.Settings.AppearAtCursor)
+            if (Previewing || !Plugin.Settings.AppearAtCursor || Plugin.Settings.GridCenterAtCursor)
             {
                 panelPos = anchor - new Vector2(panelW * 0.5f, panelH * 0.5f);
             }

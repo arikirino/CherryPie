@@ -145,9 +145,16 @@ namespace TPie.Config
             ImGui.Text("Position");
             ImGui.BeginChild("##Position", new Vector2(404 * _scale, 70 * _scale), true);
             {
-                if (ImGui.RadioButton("Center at Cursor", Settings.AppearAtCursor))
+                if (ImGui.RadioButton("At Cursor", Settings.AppearAtCursor))
                 {
                     Settings.AppearAtCursor = true;
+                }
+
+                if (Settings.AppearAtCursor)
+                {
+                    ImGui.SameLine(0, 16 * _scale);
+                    ImGui.Checkbox("Center Grid on Cursor", ref Settings.GridCenterAtCursor);
+                    DrawHelper.SetTooltip("When enabled, Grid menus open centered on the cursor instead of beside it.");
                 }
 
                 if (ImGui.RadioButton("Set Position", !Settings.AppearAtCursor))

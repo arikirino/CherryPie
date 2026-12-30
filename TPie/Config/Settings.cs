@@ -16,6 +16,7 @@ namespace TPie.Config
         public List<Ring> Rings = new List<Ring>();
 
         public bool AppearAtCursor = true;
+        public bool GridCenterAtCursor = false;
         public Vector2 CenterPositionOffset = Vector2.Zero;
         public bool AutoCenterCursor = false;
 
