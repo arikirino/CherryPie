@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 
 namespace TPie.Helpers
 {
@@ -20,26 +21,40 @@ namespace TPie.Helpers
         }
         #endregion
 
-        // Zero-cost: Dalamud's IKeyState already polls keyboard state natively every frame.
+        // Fast per-key check: avoids copying 256 bytes via GetKeyboardState every frame,
+        // is unaffected by Plugin.KeyState[key] = false passthrough blocking,
+        // and only checks GetForegroundWindow when the key is actually held down.
         public bool IsKeyPressed(int key)
         {
             if ((uint)key >= 256) return false;
             if (key != (int)Keys.Back && !_supportedKeyLookup[key]) return false;
 
-            return Plugin.KeyState[key];
+            if ((GetAsyncKeyState(key) & 0x8000) == 0)
+            {
+                return false;
+            }
+
+            return IsGameFocused();
         }
 
         public bool IsEscapePressed()
         {
-            return Plugin.KeyState[(int)Keys.Escape];
+            if ((GetAsyncKeyState((int)Keys.Escape) & 0x8000) == 0)
+            {
+                return false;
+            }
+
+            return IsGameFocused();
         }
 
         public int GetKeyPressed()
         {
+            if (!IsGameFocused()) return 0;
+
             for (int i = 0; i < _supportedKeys.Count; i++)
             {
                 int key = (int)_supportedKeys[i];
-                if (Plugin.KeyState[key])
+                if ((GetAsyncKeyState(key) & 0x8000) != 0)
                 {
                     return key;
                 }
@@ -47,6 +62,24 @@ namespace TPie.Helpers
 
             return 0;
         }
+
+        private static bool IsGameFocused()
+        {
+            IntPtr foregroundWindowHandle = GetForegroundWindow();
+            if (foregroundWindowHandle == IntPtr.Zero) return false;
+
+            GetWindowThreadProcessId(foregroundWindowHandle, out int activeProcessId);
+            return activeProcessId == Environment.ProcessId;
+        }
+
+        [DllImport("user32.dll")]
+        private static extern short GetAsyncKeyState(int vKey);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern int GetWindowThreadProcessId(IntPtr handle, out int processId);
 
         private static readonly bool[] _supportedKeyLookup;
 

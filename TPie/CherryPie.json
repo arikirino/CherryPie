@@ -8,5 +8,5 @@
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.6.0.0\n- Added 'Quick-cast on key release' toggle in Menu Settings (for Hold keybinds) so you can choose whether releasing the shortcut key triggers the hovered button or just closes the menu.\n\n# 1.5.1.0\n- Deep performance pass: removed per-frame Win32 P/Invokes (now reads Dalamud's native IKeyState directly), added zero-interop idle keybind fast-path, pre-cached draw IDs, moved Settings.json disk writes off the render thread, lazy-loaded Lumina Item/Action tables, and cut outline text draw calls by 45%."
+  "Changelog": "# 1.6.1.0\n- Fixed keybind detection broken in 1.5.1/1.6.0 when Keybind Passthrough was disabled (switched to fast per-key GetAsyncKeyState with on-demand focus check).\n\n# 1.6.0.0\n- Added 'Quick-cast on key release' toggle in Menu Settings (for Hold keybinds)."
 }
