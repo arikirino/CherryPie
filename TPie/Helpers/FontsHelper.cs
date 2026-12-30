@@ -1,9 +1,9 @@
 ﻿using Dalamud.Interface.ManagedFontAtlas;
-using Dalamud.Logging;
 using Dalamud.Bindings.ImGui;
 using System;
+using System.Collections.Generic;
 using System.IO;
-using static Dalamud.Interface.Utility.Raii.ImRaii;
+using TPie.Config;
 
 namespace TPie.Helpers
 {
@@ -13,32 +13,77 @@ namespace TPie.Helpers
         public static IFontHandle? DefaultFont { get; private set; } = null!;
 
         private static bool _fontPushed = false;
+        private static List<(string Label, string FileName)>? _systemFonts;
+
+        public static IReadOnlyList<(string Label, string FileName)> GetSystemFonts()
+        {
+            if (_systemFonts != null) return _systemFonts;
+
+            List<(string Label, string FileName)> fonts = new List<(string, string)>();
+            try
+            {
+                string fontsDir = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                if (Directory.Exists(fontsDir))
+                {
+                    foreach (string file in Directory.EnumerateFiles(fontsDir))
+                    {
+                        string ext = Path.GetExtension(file);
+                        if (!ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase) &&
+                            !ext.Equals(".otf", StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        string fileName = Path.GetFileName(file);
+                        string label = Path.GetFileNameWithoutExtension(file);
+                        fonts.Add((label, fileName));
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Logger.Warning("Failed to enumerate Windows fonts: " + e.Message);
+            }
+
+            fonts.Sort((a, b) => string.Compare(a.Label, b.Label, StringComparison.OrdinalIgnoreCase));
+            _systemFonts = fonts;
+            return _systemFonts;
+        }
 
         public static void ClearFont()
         {
             DefaultFont?.Dispose();
             DefaultFont = null;
+            DefaultFontBuilt = false;
         }
 
         public static unsafe void LoadFont()
         {
             ClearFont();
-            DefaultFontBuilt = false;
 
-            string path = Path.Combine(Path.GetDirectoryName(Plugin.AssemblyLocation) ?? "", "Media", "Expressway.ttf");
+            Settings s = Plugin.Settings;
+            if (!s.UseCustomFont || s.FontSource == FontSourceMode.Dalamud)
+            {
+                return;
+            }
+
+            string? path = ResolveFontPath(s);
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                Plugin.Logger.Warning($"Font file not found ({path ?? "null"}), falling back to Dalamud default font.");
+                return;
+            }
 
             try
             {
-                DefaultFont = Plugin.UiBuilder.FontAtlas.NewDelegateFontHandle
-                (
-                    e => e.OnPreBuild
-                    (
-                        tk => tk.AddFontFromFile
-                        (
+                int fontSize = Math.Clamp(s.FontSize, 10, 48);
+                DefaultFont = Plugin.UiBuilder.FontAtlas.NewDelegateFontHandle(
+                    e => e.OnPreBuild(
+                        tk => tk.AddFontFromFile(
                             path,
                             new SafeFontConfig
                             {
-                                SizePx = Plugin.Settings.FontSize
+                                SizePx = fontSize
                             }
                         )
                     )
@@ -52,18 +97,38 @@ namespace TPie.Helpers
             }
         }
 
+        private static string? ResolveFontPath(Settings s)
+        {
+            switch (s.FontSource)
+            {
+                case FontSourceMode.Expressway:
+                    return Path.Combine(Path.GetDirectoryName(Plugin.AssemblyLocation) ?? "", "Media", "Expressway.ttf");
+
+                case FontSourceMode.SystemFont:
+                    if (string.IsNullOrWhiteSpace(s.SystemFontFile)) return null;
+                    string fontsDir = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+                    return Path.Combine(fontsDir, s.SystemFontFile);
+
+                case FontSourceMode.CustomFile:
+                    return s.CustomFontPath?.Trim().Trim('"');
+
+                default:
+                    return null;
+            }
+        }
+
         public static void PushFont(float scale)
         {
             _fontPushed = false;
             ImGui.SetWindowFontScale(scale);
 
-            if (!DefaultFontBuilt || !Plugin.Settings.UseCustomFont)
+            if (!DefaultFontBuilt || !Plugin.Settings.UseCustomFont || Plugin.Settings.FontSource == FontSourceMode.Dalamud)
             {
                 return;
             }
 
             DefaultFont?.Push();
-            _fontPushed = true;            
+            _fontPushed = true;
         }
 
         public static void PopFont()

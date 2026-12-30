@@ -20,9 +20,26 @@ namespace TPie.Config
         public bool AutoCenterCursor = false;
 
         public bool UseCustomFont = true;
-        public int FontSize = 20;
+        public FontSourceMode FontSource = FontSourceMode.Expressway;
+        public string SystemFontFile = "";
+        public string CustomFontPath = "";
+        public int FontSize = 18;
+        public Vector4 TextColor = new Vector4(1f, 1f, 1f, 1f);
+        public Vector4 TextOutlineColor = new Vector4(0f, 0f, 0f, 1f);
+        public int TextOutlineThickness = 1;
 
         public bool DrawRingBackground = true;
+
+        // Grid (Dropdown) menu appearance
+        public Vector4 GridBgColor = new Vector4(0.075f, 0.063f, 0.106f, 0.92f);
+        public Vector4 GridBorderColor = new Vector4(0.706f, 0.612f, 1f, 0.45f);
+        public bool GridUseRingColorForBorder = true;
+        public float GridBorderThickness = 1.25f;
+        public float GridCornerRadius = 10f;
+        public float GridOuterPadding = 12f;
+        public bool GridDrawShadow = true;
+        public string GridBackgroundImagePath = "";
+        public float GridBackgroundImageAlpha = 0.6f;
 
         public RingAnimationType AnimationType = RingAnimationType.Pop;
         public RingEasingType AnimationEasing = RingEasingType.CubicOut;
@@ -203,6 +220,14 @@ namespace TPie.Config
             }
         }
         #endregion
+    }
+
+    public enum FontSourceMode
+    {
+        Expressway = 0,
+        Dalamud = 1,
+        SystemFont = 2,
+        CustomFile = 3
     }
 
     public enum RingAnimationType

@@ -37,9 +37,12 @@ namespace TPie.Helpers
             drawList.AddImage(texture.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
         }
 
-        public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, ImDrawListPtr drawList, int thickness = 1)
+        public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, ImDrawListPtr drawList, int? thicknessOverride = null)
         {
-            DrawOutlinedText(text, pos, centered, scale, 0xFFFFFFFF, 0xFF000000, drawList, thickness);
+            uint textColor = ImGui.ColorConvertFloat4ToU32(Plugin.Settings.TextColor);
+            uint outlineColor = ImGui.ColorConvertFloat4ToU32(Plugin.Settings.TextOutlineColor);
+            int thickness = thicknessOverride ?? Math.Clamp(Plugin.Settings.TextOutlineThickness, 0, 3);
+            DrawOutlinedText(text, pos, centered, scale, textColor, outlineColor, drawList, thickness);
         }
         public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, uint color, uint outlineColor, ImDrawListPtr drawList, int thickness = 1)
         {

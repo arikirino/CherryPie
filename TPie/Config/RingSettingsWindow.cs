@@ -34,12 +34,12 @@ namespace TPie.Config
         private static readonly string[] _layoutNames = { "Radial", "Grid (Dropdown)" };
 
         private Vector2 _windowPos = Vector2.Zero;
-        private Vector2 ItemWindowPos => _windowPos + new Vector2(410 * _scale, 0);
+        private Vector2 ItemWindowPos => _windowPos + new Vector2(450 * _scale, 0);
 
         public RingSettingsWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(400, 505);
+            Size = new Vector2(440, 535);
 
             PositionCondition = ImGuiCond.Appearing;
         }
@@ -66,12 +66,12 @@ namespace TPie.Config
             Vector2 ringCenter = _windowPos + new Vector2(Size!.Value.X * _scale + previewOffsetX + margin.X, Size!.Value.Y * _scale / 2f);
             Ring.Preview(ringCenter);
 
-            float infoHeight = Ring.KeyBind.Toggle ? 222 : 196;
+            float infoHeight = Ring.KeyBind.Toggle ? 242 : 214;
 
             // info
-            ImGui.BeginChild("##Ring_Info", new Vector2(384 * _scale, infoHeight * _scale), true);
+            ImGui.BeginChild("##Ring_Info", new Vector2(424 * _scale, infoHeight * _scale), true);
             {
-                ImGui.PushItemWidth(310 * _scale);
+                ImGui.PushItemWidth(315 * _scale);
 
                 if (ImGui.InputText("Name ##Ring_Info_Name", ref Ring.Name, 100))
                 {
@@ -91,18 +91,17 @@ namespace TPie.Config
                 }
                 ImGui.PopItemWidth();
 
-                if (ImGui.Button(Ring.KeyBind.Description(), new Vector2(308 * _scale, 24)))
+                if (ImGui.Button(Ring.KeyBind.Description(), new Vector2(315 * _scale, 24)))
                 {
                     Plugin.ShowKeyBindWindow(ImGui.GetMousePos(), Ring);
                 }
 
                 ImGui.SameLine();
-                ImGui.SetCursorPosX(ImGui.GetCursorPosX() - 4);
                 ImGui.Text("Keybind");
 
                 if (Ring.LayoutMode == RingLayoutMode.Radial)
                 {
-                    ImGui.PushItemWidth(128 * _scale);
+                    ImGui.PushItemWidth(120 * _scale);
                     ImGui.DragFloat("Radius ##Ring_Info_Radius", ref Ring.Radius, 1, 150, 500);
 
                     ImGui.SameLine();
@@ -111,7 +110,7 @@ namespace TPie.Config
                 }
                 else
                 {
-                    ImGui.PushItemWidth(128 * _scale);
+                    ImGui.PushItemWidth(120 * _scale);
                     ImGui.DragInt("Columns ##Ring_Info_Cols", ref Ring.GridColumns, 0.1f, 1, 12);
 
                     ImGui.SameLine();
@@ -119,7 +118,7 @@ namespace TPie.Config
                     ImGui.PopItemWidth();
                 }
 
-                ImGui.PushItemWidth(310 * _scale);
+                ImGui.PushItemWidth(315 * _scale);
                 ImGui.DragFloat2("Items Size ##Ring_Info_ItemSize", ref Ring.ItemSize, 1, 10, 500);
                 ImGui.PopItemWidth();
 
@@ -159,9 +158,9 @@ namespace TPie.Config
                 ImGuiTableFlags.ScrollY |
                 ImGuiTableFlags.SizingFixedSame;
 
-            float tableHeight = Ring.KeyBind.Toggle ? 242 : 268;
+            float tableHeight = Ring.KeyBind.Toggle ? 242 : 270;
 
-            if (ImGui.BeginTable("##Item_Table", 4, flags, new Vector2(354 * _scale, tableHeight * _scale)))
+            if (ImGui.BeginTable("##Item_Table", 4, flags, new Vector2(394 * _scale, tableHeight * _scale)))
             {
                 ImGui.TableSetupColumn("Type", ImGuiTableColumnFlags.WidthStretch, 22, 0);
                 ImGui.TableSetupColumn("Icon", ImGuiTableColumnFlags.WidthStretch, 8, 1);
@@ -234,7 +233,7 @@ namespace TPie.Config
 
             float buttonsStartY = Ring.KeyBind.Toggle ? infoHeight + 50 : infoHeight + 66;
 
-            ImGui.SetCursorPos(new Vector2(369 * _scale, buttonsStartY * _scale));
+            ImGui.SetCursorPos(new Vector2(409 * _scale, buttonsStartY * _scale));
             ImGui.PushFont(UiBuilder.IconFont);
             if (ImGui.Button(FontAwesomeIcon.Plus.ToIconString()))
             {
@@ -245,7 +244,7 @@ namespace TPie.Config
 
             if (_selectedIndex >= 0)
             {
-                ImGui.SetCursorPos(new Vector2(369 * _scale, (buttonsStartY + 30) * _scale));
+                ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 30) * _scale));
                 ImGui.PushFont(UiBuilder.IconFont);
                 if (ImGui.Button(FontAwesomeIcon.Pen.ToIconString()))
                 {
@@ -254,7 +253,7 @@ namespace TPie.Config
                 ImGui.PopFont();
                 DrawHelper.SetTooltip("Edit");
 
-                ImGui.SetCursorPos(new Vector2(369 * _scale, (buttonsStartY + 60) * _scale));
+                ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 60) * _scale));
                 ImGui.PushFont(UiBuilder.IconFont);
                 if (ImGui.Button(FontAwesomeIcon.Trash.ToIconString()))
                 {
@@ -273,7 +272,7 @@ namespace TPie.Config
                 int count = Ring.Items.Count;
                 if (count > 0)
                 {
-                    ImGui.SetCursorPos(new Vector2(369 * _scale, (buttonsStartY + 150) * _scale));
+                    ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 150) * _scale));
                     ImGui.PushFont(UiBuilder.IconFont);
                     if (ImGui.Button(FontAwesomeIcon.ArrowUp.ToIconString()))
                     {
@@ -302,7 +301,7 @@ namespace TPie.Config
                     ImGui.PopFont();
                     DrawHelper.SetTooltip("Move up");
 
-                    ImGui.SetCursorPos(new Vector2(369 * _scale, (buttonsStartY + 180) * _scale));
+                    ImGui.SetCursorPos(new Vector2(409 * _scale, (buttonsStartY + 180) * _scale));
                     ImGui.PushFont(UiBuilder.IconFont);
                     if (ImGui.Button(FontAwesomeIcon.ArrowDown.ToIconString()))
                     {

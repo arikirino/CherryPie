@@ -63,6 +63,8 @@ namespace TPie
         public static RingsManager RingsManager = null!;
 
         public static ISharedImmediateTexture? RingBackground;
+        public static ISharedImmediateTexture? GridBackgroundImage;
+        private static string _loadedGridBgPath = "";
 
         private TPieIpcProvider? _ipcProvider;
 
@@ -140,6 +142,7 @@ namespace TPie
 
             Settings = Settings.Load();
 
+            LoadGridBackgroundImage();
             FontsHelper.LoadFont();
 
             CreateWindows();
@@ -166,6 +169,26 @@ namespace TPie
                 }
             }
             catch { }
+        }
+
+        public static void LoadGridBackgroundImage()
+        {
+            string path = Settings?.GridBackgroundImagePath?.Trim().Trim('"') ?? "";
+            if (path == _loadedGridBgPath) return;
+
+            _loadedGridBgPath = path;
+            GridBackgroundImage = null;
+
+            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
+
+            try
+            {
+                GridBackgroundImage = TextureProvider.GetFromFile(path);
+            }
+            catch (Exception e)
+            {
+                Logger.Warning("Failed to load grid background image: " + e.Message);
+            }
         }
 
         private void PluginCommand(string command, string arguments)

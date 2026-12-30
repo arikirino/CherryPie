@@ -476,7 +476,7 @@ namespace TPie.Models
             int rows = (count + cols - 1) / cols;
 
             float pad = Math.Clamp(GridPadding, 0f, 32f);
-            float outerPad = 12f;
+            float outerPad = Math.Clamp(Plugin.Settings.GridOuterPadding, 0f, 32f);
             float hoverMax = Math.Clamp(Plugin.Settings.HoverScale, 1f, 2f);
             float hoverMargin = MathF.Max(ItemSize.X, ItemSize.Y) * (hoverMax - 1f) * 0.5f + 6f;
 
@@ -552,15 +552,43 @@ namespace TPie.Models
 
             ImDrawListPtr drawList = ImGui.GetWindowDrawList();
 
-            // Sleek dark translucent card backdrop + subtle ring-tinted border
-            uint shadowCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.35f * panelAlpha));
-            uint bgCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0.075f, 0.063f, 0.106f, 0.92f * panelAlpha));
-            uint borderCol = ImGui.ColorConvertFloat4ToU32(new Vector4(_color.X, _color.Y, _color.Z, 0.45f * panelAlpha));
-            const float cornerRadius = 10f;
+            // Customizable grid card backdrop, optional image, and border
+            Settings s = Plugin.Settings;
+            float cornerRadius = Math.Clamp(s.GridCornerRadius, 0f, 32f);
+            Vector2 panelEnd = drawPanelPos + new Vector2(panelW, panelH);
 
-            drawList.AddRectFilled(drawPanelPos + new Vector2(0f, 4f), drawPanelPos + new Vector2(panelW, panelH + 4f), shadowCol, cornerRadius);
-            drawList.AddRectFilled(drawPanelPos, drawPanelPos + new Vector2(panelW, panelH), bgCol, cornerRadius);
-            drawList.AddRect(drawPanelPos, drawPanelPos + new Vector2(panelW, panelH), borderCol, cornerRadius, ImDrawFlags.None, 1.25f);
+            if (s.GridDrawShadow)
+            {
+                uint shadowCol = ImGui.ColorConvertFloat4ToU32(new Vector4(0f, 0f, 0f, 0.35f * panelAlpha));
+                drawList.AddRectFilled(drawPanelPos + new Vector2(0f, 4f), panelEnd + new Vector2(0f, 4f), shadowCol, cornerRadius);
+            }
+
+            Vector4 bg = s.GridBgColor;
+            if (bg.W > 0.001f)
+            {
+                uint bgCol = ImGui.ColorConvertFloat4ToU32(new Vector4(bg.X, bg.Y, bg.Z, bg.W * panelAlpha));
+                drawList.AddRectFilled(drawPanelPos, panelEnd, bgCol, cornerRadius);
+            }
+
+            IDalamudTextureWrap? bgImg = Plugin.GridBackgroundImage?.GetWrapOrDefault();
+            if (bgImg != null && s.GridBackgroundImageAlpha > 0.001f)
+            {
+                uint imgCol = ImGui.ColorConvertFloat4ToU32(new Vector4(1f, 1f, 1f, Math.Clamp(s.GridBackgroundImageAlpha, 0f, 1f) * panelAlpha));
+                drawList.AddImageRounded(bgImg.Handle, drawPanelPos, panelEnd, Vector2.Zero, Vector2.One, imgCol, cornerRadius);
+            }
+
+            float borderThick = Math.Clamp(s.GridBorderThickness, 0f, 6f);
+            if (borderThick > 0f)
+            {
+                Vector4 b = s.GridUseRingColorForBorder
+                    ? new Vector4(_color.X, _color.Y, _color.Z, s.GridBorderColor.W)
+                    : s.GridBorderColor;
+                if (b.W > 0.001f)
+                {
+                    uint borderCol = ImGui.ColorConvertFloat4ToU32(new Vector4(b.X, b.Y, b.Z, b.W * panelAlpha));
+                    drawList.AddRect(drawPanelPos, panelEnd, borderCol, cornerRadius, ImDrawFlags.None, borderThick);
+                }
+            }
 
             double now = ImGui.GetTime();
             float dt = _lastDrawTime > 0 ? (float)Math.Clamp(now - _lastDrawTime, 0.0, 0.05) : 0.016f;

@@ -21,8 +21,11 @@ namespace TPie.Config
         private List<Ring> Rings => Settings.Rings;
 
         private string[] _fontSizes;
+        private string[] _fontSourceNames;
         private string[] _animationNames;
         private string[] _easingNames;
+
+        private string _systemFontSearch = "";
 
         private Vector2 _windowPos = Vector2.Zero;
         private Vector2 RingWindowPos => _windowPos + new Vector2(410 * _scale, 0);
@@ -39,13 +42,18 @@ namespace TPie.Config
         public SettingsWindow(string name) : base(name)
         {
             Flags = ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoCollapse | ImGuiWindowFlags.NoResize | ImGuiWindowFlags.NoScrollWithMouse;
-            Size = new Vector2(400, 520);
+            Size = new Vector2(420, 540);
 
-            _fontSizes = new string[40 - 13];
-            for (int i = 14; i <= 40; i++)
+            _fontSizes = new string[40 - 9];
+            for (int i = 10; i <= 40; i++)
             {
-                _fontSizes[i - 14] = $"{i}";
+                _fontSizes[i - 10] = $"{i}";
             }
+
+            _fontSourceNames = new string[]
+            {
+                "Expressway (Bundled)", "Dalamud Default", "Windows Font", "Custom File"
+            };
 
             _animationNames = new string[]
             {
@@ -79,8 +87,15 @@ namespace TPie.Config
                 ImGui.EndTabItem();
             }
 
+            // Appearance (Font & Grid Background)
+            if (ImGui.BeginTabItem("Appearance ##TPie_Settings"))
+            {
+                DrawAppearanceTab();
+                ImGui.EndTabItem();
+            }
+
             // Global Border Settings
-            if (ImGui.BeginTabItem("Global Border Settings ##TPie_Settings"))
+            if (ImGui.BeginTabItem("Borders ##TPie_Settings"))
             {
                 DrawGlobalBorderSettingsTab();
                 ImGui.EndTabItem();
@@ -128,7 +143,7 @@ namespace TPie.Config
         {
             // position
             ImGui.Text("Position");
-            ImGui.BeginChild("##Position", new Vector2(384 * _scale, 70 * _scale), true);
+            ImGui.BeginChild("##Position", new Vector2(404 * _scale, 70 * _scale), true);
             {
                 if (ImGui.RadioButton("Center at Cursor", Settings.AppearAtCursor))
                 {
@@ -156,36 +171,10 @@ namespace TPie.Config
             }
             ImGui.EndChild();
 
-            // font
-            ImGui.Spacing();
-            ImGui.Text("Font");
-            ImGui.BeginChild("##Font", new Vector2(384 * _scale, 40 * _scale), true);
-            {
-                ImGui.Checkbox("Use Custom Font", ref Settings.UseCustomFont);
-                DrawHelper.SetTooltip("Enable to use the Expressway font that comes with Cherry Pie.\nDisable to use the system font.");
-
-                if (Settings.UseCustomFont)
-                {
-                    ImGui.SameLine();
-                    ImGui.Text("\t");
-                    ImGui.SameLine();
-
-                    ImGui.PushItemWidth(80 * _scale);
-                    int fontIndex = Settings.FontSize - 14;
-                    if (ImGui.Combo("Size", ref fontIndex, _fontSizes, _fontSizes.Length))
-                    {
-                        Settings.FontSize = fontIndex + 14;
-                        FontsHelper.LoadFont();
-                    }
-                    ImGui.PopItemWidth();
-                }
-            }
-            ImGui.EndChild();
-
             // keybinds
             ImGui.Spacing();
             ImGui.Text("Keybinds");
-            ImGui.BeginChild("##Keybinds", new Vector2(384 * _scale, 64 * _scale), true);
+            ImGui.BeginChild("##Keybinds", new Vector2(404 * _scale, 64 * _scale), true);
             {
                 ImGui.Checkbox("Keybind Passthrough", ref Settings.KeybindPassthrough);
                 DrawHelper.SetTooltip("When enabled, Cherry Pie won't prevent the game from receiving a key press assigned for a ring.");
@@ -201,10 +190,10 @@ namespace TPie.Config
 
             // style
             ImGui.Spacing();
-            ImGui.Text("Style");
-            ImGui.BeginChild("##Style", new Vector2(384 * _scale, 64 * _scale), true);
+            ImGui.Text("Display");
+            ImGui.BeginChild("##Style", new Vector2(404 * _scale, 64 * _scale), true);
             {
-                ImGui.Checkbox("Draw Rings Background", ref Settings.DrawRingBackground);
+                ImGui.Checkbox("Draw Radial Background", ref Settings.DrawRingBackground);
 
                 ImGui.SameLine();
                 ImGui.Checkbox("Resize Icons When Hovered", ref Settings.AnimateIconSizes);
@@ -219,9 +208,9 @@ namespace TPie.Config
             // animation
             ImGui.Spacing();
             ImGui.Text("Animation");
-            ImGui.BeginChild("##Animation", new Vector2(384 * _scale, 68 * _scale), true);
+            ImGui.BeginChild("##Animation", new Vector2(404 * _scale, 68 * _scale), true);
             {
-                ImGui.PushItemWidth(110 * _scale);
+                ImGui.PushItemWidth(115 * _scale);
                 int animIndex = (int)Settings.AnimationType;
                 if (ImGui.Combo("Style##AnimationType", ref animIndex, _animationNames, _animationNames.Length))
                 {
@@ -230,7 +219,7 @@ namespace TPie.Config
                 ImGui.PopItemWidth();
 
                 ImGui.SameLine();
-                ImGui.PushItemWidth(110 * _scale);
+                ImGui.PushItemWidth(115 * _scale);
                 int easingIndex = (int)Settings.AnimationEasing;
                 if (ImGui.Combo("Easing##AnimationEasing", ref easingIndex, _easingNames, _easingNames.Length))
                 {
@@ -238,16 +227,183 @@ namespace TPie.Config
                 }
                 ImGui.PopItemWidth();
 
-                ImGui.PushItemWidth(110 * _scale);
+                ImGui.PushItemWidth(115 * _scale);
                 ImGui.DragFloat("Duration", ref Settings.AnimationDuration, 0.01f, 0f, 1.5f, "%.2fs");
                 ImGui.PopItemWidth();
                 DrawHelper.SetTooltip("Animation duration in seconds");
 
                 ImGui.SameLine();
-                ImGui.PushItemWidth(110 * _scale);
+                ImGui.PushItemWidth(115 * _scale);
                 ImGui.DragFloat("Hover Scale", ref Settings.HoverScale, 0.02f, 1f, 2f, "%.2fx");
                 ImGui.PopItemWidth();
                 DrawHelper.SetTooltip("Scale multiplier for the hovered icon");
+            }
+            ImGui.EndChild();
+        }
+
+        private void DrawAppearanceTab()
+        {
+            ImGui.BeginChild("##AppearanceScroll", new Vector2(404 * _scale, 468 * _scale), false);
+            {
+                // Font section
+                ImGui.Text("Font & Labels");
+                ImGui.BeginChild("##FontSection", new Vector2(396 * _scale, 178 * _scale), true);
+                {
+                    ImGui.PushItemWidth(180 * _scale);
+                    int srcIndex = (int)Settings.FontSource;
+                    if (ImGui.Combo("Font Source", ref srcIndex, _fontSourceNames, _fontSourceNames.Length))
+                    {
+                        Settings.FontSource = (FontSourceMode)srcIndex;
+                        Settings.UseCustomFont = Settings.FontSource != FontSourceMode.Dalamud;
+                        FontsHelper.LoadFont();
+                    }
+                    ImGui.PopItemWidth();
+
+                    if (Settings.FontSource == FontSourceMode.SystemFont)
+                    {
+                        var fonts = FontsHelper.GetSystemFonts();
+                        string preview = string.IsNullOrEmpty(Settings.SystemFontFile)
+                            ? "Select Windows font..."
+                            : Path.GetFileNameWithoutExtension(Settings.SystemFontFile);
+
+                        ImGui.PushItemWidth(240 * _scale);
+                        if (ImGui.BeginCombo("Font##WinFont", preview))
+                        {
+                            ImGui.PushItemWidth(-1);
+                            ImGui.InputTextWithHint("##FontFilter", "Search fonts...", ref _systemFontSearch, 64);
+                            ImGui.PopItemWidth();
+                            ImGui.Separator();
+
+                            for (int i = 0; i < fonts.Count; i++)
+                            {
+                                var f = fonts[i];
+                                if (!string.IsNullOrEmpty(_systemFontSearch) &&
+                                    !f.Label.Contains(_systemFontSearch, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    continue;
+                                }
+
+                                bool selected = string.Equals(Settings.SystemFontFile, f.FileName, StringComparison.OrdinalIgnoreCase);
+                                if (ImGui.Selectable(f.Label, selected))
+                                {
+                                    Settings.SystemFontFile = f.FileName;
+                                    Settings.UseCustomFont = true;
+                                    FontsHelper.LoadFont();
+                                }
+                                if (selected) ImGui.SetItemDefaultFocus();
+                            }
+
+                            ImGui.EndCombo();
+                        }
+                        ImGui.PopItemWidth();
+                    }
+                    else if (Settings.FontSource == FontSourceMode.CustomFile)
+                    {
+                        ImGui.PushItemWidth(240 * _scale);
+                        ImGui.InputTextWithHint("##CustomFontPath", @"C:\path\to\font.ttf", ref Settings.CustomFontPath, 512);
+                        ImGui.PopItemWidth();
+                        ImGui.SameLine();
+                        if (ImGui.Button("Load##FontLoad"))
+                        {
+                            Settings.UseCustomFont = true;
+                            FontsHelper.LoadFont();
+                        }
+                    }
+
+                    if (Settings.FontSource != FontSourceMode.Dalamud)
+                    {
+                        ImGui.PushItemWidth(100 * _scale);
+                        int fontIndex = Math.Clamp(Settings.FontSize - 10, 0, _fontSizes.Length - 1);
+                        if (ImGui.Combo("Size##FontSize", ref fontIndex, _fontSizes, _fontSizes.Length))
+                        {
+                            Settings.FontSize = fontIndex + 10;
+                            FontsHelper.LoadFont();
+                        }
+                        ImGui.PopItemWidth();
+
+                        ImGui.SameLine();
+                        ImGui.PushItemWidth(85 * _scale);
+                        ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
+                        ImGui.PopItemWidth();
+                        DrawHelper.SetTooltip("Outline thickness in pixels (0 = no outline)");
+                    }
+                    else
+                    {
+                        ImGui.PushItemWidth(100 * _scale);
+                        ImGui.DragInt("Outline##OutlineThick", ref Settings.TextOutlineThickness, 0.05f, 0, 3);
+                        ImGui.PopItemWidth();
+                    }
+
+                    ImGui.ColorEdit4("Text Color", ref Settings.TextColor, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar);
+                    ImGui.SameLine(0, 16 * _scale);
+                    ImGui.ColorEdit4("Outline Color", ref Settings.TextOutlineColor, ImGuiColorEditFlags.NoInputs | ImGuiColorEditFlags.AlphaBar);
+                }
+                ImGui.EndChild();
+
+                // Grid Menu Background section
+                ImGui.Spacing();
+                ImGui.Text("Grid (Dropdown) Background");
+                ImGui.BeginChild("##GridBgSection", new Vector2(396 * _scale, 232 * _scale), true);
+                {
+                    ImGui.ColorEdit4("Background Color", ref Settings.GridBgColor, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf);
+
+                    ImGui.Checkbox("Tint border with ring color", ref Settings.GridUseRingColorForBorder);
+                    if (Settings.GridUseRingColorForBorder)
+                    {
+                        ImGui.PushItemWidth(140 * _scale);
+                        float borderAlpha = Settings.GridBorderColor.W;
+                        if (ImGui.SliderFloat("Border Opacity", ref borderAlpha, 0f, 1f, "%.2f"))
+                        {
+                            Settings.GridBorderColor.W = borderAlpha;
+                        }
+                        ImGui.PopItemWidth();
+                    }
+                    else
+                    {
+                        ImGui.ColorEdit4("Border Color", ref Settings.GridBorderColor, ImGuiColorEditFlags.AlphaBar | ImGuiColorEditFlags.AlphaPreviewHalf);
+                    }
+
+                    ImGui.PushItemWidth(105 * _scale);
+                    ImGui.DragFloat("Border Width", ref Settings.GridBorderThickness, 0.1f, 0f, 6f, "%.2fpx");
+                    ImGui.PopItemWidth();
+
+                    ImGui.SameLine();
+                    ImGui.PushItemWidth(105 * _scale);
+                    ImGui.DragFloat("Rounding", ref Settings.GridCornerRadius, 0.5f, 0f, 32f, "%.0fpx");
+                    ImGui.PopItemWidth();
+
+                    ImGui.PushItemWidth(105 * _scale);
+                    ImGui.DragFloat("Padding", ref Settings.GridOuterPadding, 0.5f, 0f, 32f, "%.0fpx");
+                    ImGui.PopItemWidth();
+
+                    ImGui.SameLine();
+                    ImGui.Checkbox("Drop Shadow", ref Settings.GridDrawShadow);
+
+                    ImGui.Separator();
+                    ImGui.TextUnformatted("Background Image (optional PNG/JPG)");
+                    ImGui.PushItemWidth(250 * _scale);
+                    ImGui.InputTextWithHint("##GridBgImg", @"C:\path\to\background.png", ref Settings.GridBackgroundImagePath, 512);
+                    ImGui.PopItemWidth();
+                    ImGui.SameLine();
+                    if (ImGui.Button("Load##GridBgLoad"))
+                    {
+                        Plugin.LoadGridBackgroundImage();
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button("Clear##GridBgClear"))
+                    {
+                        Settings.GridBackgroundImagePath = "";
+                        Plugin.LoadGridBackgroundImage();
+                    }
+
+                    if (!string.IsNullOrWhiteSpace(Settings.GridBackgroundImagePath))
+                    {
+                        ImGui.PushItemWidth(180 * _scale);
+                        ImGui.SliderFloat("Image Opacity", ref Settings.GridBackgroundImageAlpha, 0f, 1f, "%.2f");
+                        ImGui.PopItemWidth();
+                    }
+                }
+                ImGui.EndChild();
             }
             ImGui.EndChild();
         }
