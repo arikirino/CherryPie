@@ -107,10 +107,87 @@ namespace TPie.Config
             return settings;
         }
 
+        public static string GetDefaultTPieSettingsPath()
+        {
+            string configDir = Plugin.PluginInterface.GetPluginConfigDirectory();
+            string? parent = Directory.GetParent(configDir)?.FullName;
+            return parent != null ? Path.Combine(parent, "TPie", "Settings.json") : "";
+        }
+
+        public static (bool Success, string Message) ImportFromTPie(string path, bool replaceAll)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                return (false, "TPie Settings.json not found at that path.");
+            }
+
+            try
+            {
+                string jsonString = File.ReadAllText(path);
+                Settings? imported = JsonConvert.DeserializeObject<Settings>(jsonString);
+                if (imported == null)
+                {
+                    return (false, "Could not read TPie settings file.");
+                }
+
+                Settings current = Plugin.Settings;
+                int count = imported.Rings?.Count ?? 0;
+
+                if (replaceAll)
+                {
+                    int prevFontSize = current.FontSize;
+
+                    current.AppearAtCursor = imported.AppearAtCursor;
+                    current.CenterPositionOffset = imported.CenterPositionOffset;
+                    current.AutoCenterCursor = imported.AutoCenterCursor;
+                    current.UseCustomFont = imported.UseCustomFont;
+                    current.FontSize = imported.FontSize;
+                    current.DrawRingBackground = imported.DrawRingBackground;
+                    current.AnimateIconSizes = imported.AnimateIconSizes;
+                    current.ShowCooldowns = imported.ShowCooldowns;
+                    current.ShowRemainingItemCount = imported.ShowRemainingItemCount;
+                    current.KeybindPassthrough = imported.KeybindPassthrough;
+                    current.EnableQuickSettings = imported.EnableQuickSettings;
+                    current.EnableEscapeKeybind = imported.EnableEscapeKeybind;
+                    current.GlobalBorderSettings = imported.GlobalBorderSettings ?? ItemBorder.Default();
+                    current.Rings = imported.Rings ?? new List<Ring>();
+
+                    if (current.FontSize != prevFontSize)
+                    {
+                        FontsHelper.LoadFont();
+                    }
+                }
+                else if (imported.Rings != null)
+                {
+                    foreach (Ring ring in imported.Rings)
+                    {
+                        current.AddRing(ring);
+                    }
+                }
+
+                Save(current);
+                WotsitHelper.Instance?.Update();
+                return (true, replaceAll
+                    ? $"Imported settings and {count} ring(s) from TPie."
+                    : $"Merged {count} ring(s) from TPie.");
+            }
+            catch (Exception e)
+            {
+                Plugin.Logger.Error("Error importing TPie settings: " + e.Message);
+                return (false, "Import failed: " + e.Message);
+            }
+        }
+
         public static void Save(Settings settings)
         {
             try
             {
+                string? dir = Path.GetDirectoryName(JsonPath);
+                if (!string.IsNullOrEmpty(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
+
                 JsonSerializerSettings serializerSettings = new JsonSerializerSettings
                 {
                     TypeNameAssemblyFormatHandling = TypeNameAssemblyFormatHandling.Simple,

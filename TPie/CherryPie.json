@@ -8,5 +8,5 @@
   "DalamudApiLevel": 15,
   "ApplicableVersion": "any",
   "Tags": [ "UI", "hotbar", "radial" ],
-  "Changelog": "# 1.1.0.0\n- Added Grid (Dropdown) layout mode: summons a sleek floating button grid beside the cursor.\n- Toggle mode: click any item to run it while keeping the grid open (or close on click), press Esc to close.\n- Hold (quick-cast) mode: hold keybind to keep open, release to cast hovered item, or left-click while held to run without closing.\n\n# 1.0.0.0\n- Forked from TPie as Cherry Pie with performance overhaul, Murmur-style command autocomplete, and eased animations."
+  "Changelog": "# 1.2.0.0\n- Added one-click Import from TPie (Merge Rings or Replace All) in Settings -> Rings, auto-detecting TPie's Settings.json.\n\n# 1.1.0.0\n- Added Grid (Dropdown) layout mode: summons a sleek floating button grid beside the cursor.\n- Toggle mode: click any item to run it while keeping the grid open (or close on click), press Esc to close.\n- Hold (quick-cast) mode: hold keybind to keep open, release to cast hovered item, or left-click while held to run without closing.\n\n# 1.0.0.0\n- Forked from TPie as Cherry Pie with performance overhaul, Murmur-style command autocomplete, and eased animations."
 }

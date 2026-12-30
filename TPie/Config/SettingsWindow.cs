@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using TPie.Helpers;
@@ -28,6 +29,10 @@ namespace TPie.Config
 
         private Ring? _removingRing = null;
         private bool _applyingGlobalBorderSettings = false;
+        private bool _openImportTPieModal = false;
+        private string _tpieSettingsPath = "";
+        private string _tpieImportStatus = "";
+        private bool _tpieImportOk = false;
 
         private float _scale => ImGuiHelpers.GlobalScale;
 
@@ -294,8 +299,7 @@ namespace TPie.Config
             // options
             ImGui.BeginChild("##Options", new Vector2(384 * _scale, 40 * _scale), true);
             {
-                ImGui.SameLine();
-                ImGui.Text("Create New");
+                ImGui.Text("New");
                 ImGui.SameLine();
                 ImGui.PushFont(UiBuilder.IconFont);
                 if (ImGui.Button(FontAwesomeIcon.Plus.ToIconString()))
@@ -306,8 +310,8 @@ namespace TPie.Config
                 ImGui.PopFont();
                 DrawHelper.SetTooltip("Adds a new empty Ring");
 
-                ImGui.SameLine();
-                ImGui.Text("\t\t\tImport");
+                ImGui.SameLine(0, 14 * _scale);
+                ImGui.Text("Import");
                 ImGui.SameLine();
                 ImGui.PushFont(UiBuilder.IconFont);
                 if (ImGui.Button(FontAwesomeIcon.Download.ToIconString()))
@@ -323,8 +327,8 @@ namespace TPie.Config
                 ImGui.PopFont();
                 DrawHelper.SetTooltip("Adds new Rings by importing them from the clipboard");
 
-                ImGui.SameLine();
-                ImGui.Text("\t\t\tExport all");
+                ImGui.SameLine(0, 14 * _scale);
+                ImGui.Text("Export");
                 ImGui.SameLine();
                 ImGui.PushFont(UiBuilder.IconFont);
                 if (ImGui.Button(FontAwesomeIcon.Upload.ToIconString()))
@@ -334,8 +338,19 @@ namespace TPie.Config
                 }
                 ImGui.PopFont();
                 DrawHelper.SetTooltip("Exports all Rings to the clipboard");
+
+                ImGui.SameLine(0, 14 * _scale);
+                if (ImGui.Button("From TPie"))
+                {
+                    _tpieSettingsPath = Settings.GetDefaultTPieSettingsPath();
+                    _tpieImportStatus = "";
+                    _openImportTPieModal = true;
+                }
+                DrawHelper.SetTooltip("Import rings and settings from an existing TPie Settings.json");
             }
             ImGui.EndChild();
+
+            DrawImportTPieModal();
 
             var flags =
                 ImGuiTableFlags.RowBg |
@@ -490,6 +505,71 @@ namespace TPie.Config
                 {
                     _removingRing = null;
                 }
+            }
+        }
+
+        private void DrawImportTPieModal()
+        {
+            if (_openImportTPieModal)
+            {
+                ImGui.OpenPopup("Import from TPie");
+                _openImportTPieModal = false;
+            }
+
+            Vector2 center = ImGui.GetMainViewport().GetCenter();
+            ImGui.SetNextWindowPos(center, ImGuiCond.Appearing, new Vector2(0.5f, 0.5f));
+
+            bool open = true;
+            if (ImGui.BeginPopupModal("Import from TPie", ref open, ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove))
+            {
+                ImGui.TextUnformatted("TPie Settings.json path:");
+                ImGui.PushItemWidth(380 * _scale);
+                ImGui.InputText("##TPiePath", ref _tpieSettingsPath, 512);
+                ImGui.PopItemWidth();
+
+                bool exists = !string.IsNullOrWhiteSpace(_tpieSettingsPath) && File.Exists(_tpieSettingsPath);
+                if (exists)
+                {
+                    ImGui.TextColored(new Vector4(0.5f, 0.85f, 0.65f, 1f), "Found TPie Settings.json");
+                }
+                else
+                {
+                    ImGui.TextColored(new Vector4(0.9f, 0.45f, 0.45f, 1f), "File not found at this path");
+                }
+
+                if (!string.IsNullOrEmpty(_tpieImportStatus))
+                {
+                    ImGui.Spacing();
+                    Vector4 col = _tpieImportOk ? new Vector4(0.5f, 0.85f, 0.65f, 1f) : new Vector4(0.9f, 0.45f, 0.45f, 1f);
+                    ImGui.TextColored(col, _tpieImportStatus);
+                }
+
+                ImGui.Spacing();
+                ImGui.Separator();
+                ImGui.Spacing();
+
+                if (!exists) ImGui.BeginDisabled();
+                if (ImGui.Button("Merge Rings", new Vector2(120 * _scale, 26 * _scale)))
+                {
+                    (_tpieImportOk, _tpieImportStatus) = Settings.ImportFromTPie(_tpieSettingsPath, replaceAll: false);
+                }
+                DrawHelper.SetTooltip("Adds TPie's rings to your current Cherry Pie rings.");
+
+                ImGui.SameLine();
+                if (ImGui.Button("Replace All", new Vector2(120 * _scale, 26 * _scale)))
+                {
+                    (_tpieImportOk, _tpieImportStatus) = Settings.ImportFromTPie(_tpieSettingsPath, replaceAll: true);
+                }
+                DrawHelper.SetTooltip("Replaces your rings and general/border settings with TPie's.");
+                if (!exists) ImGui.EndDisabled();
+
+                ImGui.SameLine();
+                if (ImGui.Button("Close", new Vector2(120 * _scale, 26 * _scale)))
+                {
+                    ImGui.CloseCurrentPopup();
+                }
+
+                ImGui.EndPopup();
             }
         }
     }
