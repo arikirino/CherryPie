@@ -161,7 +161,7 @@ namespace CherryPie.Config
         private void DrawGeneralTab()
         {
             // position
-            DrawHelper.BeginSection("Position");
+            DrawHelper.BeginSection("Default Position");
             {
                 if (ImGui.RadioButton("At Cursor", Settings.AppearAtCursor))
                 {
