@@ -958,6 +958,7 @@ namespace CherryPie.Models
             }
 
             // Second pass: draw non-selected tiles first, then hovered/dragged tile on top so hover zoom never clips under neighbors
+            drawList.PushClipRectFullScreen();
             for (int pass = 0; pass < 2; pass++)
             {
                 for (int i = 0; i < count; i++)
@@ -1032,6 +1033,7 @@ namespace CherryPie.Models
                     }
                 }
             }
+            drawList.PopClipRect();
 
             DrawPreviewContextMenu();
 
