@@ -34,6 +34,7 @@ namespace CherryPie.Config
         private float _previewOffsetY = 0f;
         private float _scale => ImGuiHelpers.GlobalScale;
         private static readonly string[] _layoutNames = { "Pie (Radial)", "Grid (Dropdown)" };
+        private static readonly string[] _positionNames = { "Default (Global)", "At Cursor", "Set Position" };
 
         private Vector2 _windowPos = Vector2.Zero;
         public Vector2 LastWindowSize { get; private set; } = new Vector2(480, 580);
@@ -145,7 +146,31 @@ namespace CherryPie.Config
 
                 ImGui.PushItemWidth(fieldW);
                 ImGui.DragFloat2("Items Size ##Ring_Info_ItemSize", ref Ring.ItemSize, 1, 10, 500);
+
+                int posModeIndex = (int)Ring.PositionMode;
+                if (ImGui.Combo("Position ##Ring_Info_Position", ref posModeIndex, _positionNames, _positionNames.Length))
+                {
+                    Ring.PositionMode = (RingPositionMode)posModeIndex;
+                }
+                DrawHelper.SetTooltip("Default uses General settings");
+
+                if (Ring.PositionMode == RingPositionMode.SetPosition)
+                {
+                    ImGui.DragFloat2("Offset ##Ring_Info_PosOffset", ref Ring.PositionOffset, 0.5f, -4000, 4000);
+                    DrawHelper.SetTooltip("(0,0) is screen center");
+                }
                 ImGui.PopItemWidth();
+
+                if (Ring.PositionMode == RingPositionMode.SetPosition && Ring.LayoutMode == RingLayoutMode.Radial)
+                {
+                    ImGui.Checkbox("Center Cursor ##Ring_Info_AutoCenter", ref Ring.AutoCenterCursor);
+                    DrawHelper.SetTooltip("Move cursor to ring center on open");
+                }
+                else if (Ring.PositionMode == RingPositionMode.AtCursor && Ring.LayoutMode == RingLayoutMode.Grid)
+                {
+                    ImGui.Checkbox("Center Grid on Cursor ##Ring_Info_GridCenter", ref Ring.GridCenterAtCursor);
+                    DrawHelper.SetTooltip("Center grid on cursor instead of beside it");
+                }
 
                 if (Ring.LayoutMode == RingLayoutMode.Radial)
                 {

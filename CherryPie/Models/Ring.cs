@@ -17,10 +17,21 @@ namespace CherryPie.Models
         Grid = 1
     }
 
+    public enum RingPositionMode
+    {
+        Default = 0,
+        AtCursor = 1,
+        SetPosition = 2
+    }
+
     public class Ring
     {
         public string Name;
         public RingLayoutMode LayoutMode = RingLayoutMode.Radial;
+        public RingPositionMode PositionMode = RingPositionMode.Default;
+        public Vector2 PositionOffset = Vector2.Zero;
+        public bool AutoCenterCursor = false;
+        public bool GridCenterAtCursor = false;
         public int GridColumns = 4;
         public float GridPadding = 8f;
         public bool GridCloseOnClick = false;
@@ -387,6 +398,25 @@ namespace CherryPie.Models
             return IsActive;
         }
 
+        private bool ResolveAppearAtCursor() => PositionMode switch
+        {
+            RingPositionMode.AtCursor => true,
+            RingPositionMode.SetPosition => false,
+            _ => Plugin.Settings.AppearAtCursor
+        };
+
+        private Vector2 ResolvePositionOffset() => PositionMode == RingPositionMode.SetPosition
+            ? PositionOffset
+            : Plugin.Settings.CenterPositionOffset;
+
+        private bool ResolveAutoCenterCursor() => PositionMode == RingPositionMode.SetPosition
+            ? AutoCenterCursor
+            : Plugin.Settings.AutoCenterCursor;
+
+        private bool ResolveGridCenterAtCursor() => PositionMode == RingPositionMode.AtCursor
+            ? GridCenterAtCursor
+            : Plugin.Settings.GridCenterAtCursor;
+
         public void Draw(string id)
         {
             if (!Previewing && CheckNestedRingSelection())
@@ -436,13 +466,14 @@ namespace CherryPie.Models
                         _forcedCenter = null;
                     } 
                     else 
-                    { 
-                        _center = Plugin.Settings.AppearAtCursor ?
+                    {
+                        bool appearAtCursor = ResolveAppearAtCursor();
+                        _center = appearAtCursor ?
                             mousePos :
-                            ImGui.GetMainViewport().Size / 2f + Plugin.Settings.CenterPositionOffset;
+                            ImGui.GetMainViewport().Size / 2f + ResolvePositionOffset();
 
                         // move cursor?
-                        if (LayoutMode == RingLayoutMode.Radial && !Plugin.Settings.AppearAtCursor && Plugin.Settings.AutoCenterCursor)
+                        if (LayoutMode == RingLayoutMode.Radial && !appearAtCursor && ResolveAutoCenterCursor())
                         {
                             CursorHelper.SetCursorPosition(_center.Value);
                         }
@@ -698,7 +729,8 @@ namespace CherryPie.Models
             Vector2 screenSize = ImGui.GetMainViewport().Size;
 
             Vector2 panelPos;
-            if (Previewing || !Plugin.Settings.AppearAtCursor || Plugin.Settings.GridCenterAtCursor)
+            bool gridAppearAtCursor = ResolveAppearAtCursor();
+            if (Previewing || !gridAppearAtCursor || ResolveGridCenterAtCursor())
             {
                 panelPos = anchor - new Vector2(panelW * 0.5f, panelH * 0.5f);
             }
