@@ -85,59 +85,7 @@ namespace CherryPie.Config
 
             ImGui.Spacing();
 
-            // icon id
-            ImGui.PushItemWidth(154 * _scale);
-            string str = _iconInputText;
-            if (ImGui.InputText("Icon ID ##Command", ref str, 100, ImGuiInputTextFlags.CharsDecimal))
-            {
-                _iconInputText = Regex.Replace(str, @"[^\d]", "");
-
-                if (uint.TryParse(_iconInputText, out uint parsedIcon))
-                {
-                    CommandElement.IconID = parsedIcon;
-                }
-                else
-                {
-                    CommandElement.IconID = 0;
-                }
-            }
-            ImGui.PopItemWidth();
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button("\uf2f9"))
-            {
-                CommandElement.IconID = 66001;
-                _iconInputText = "66001";
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Reset to default");
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button(FontAwesomeIcon.Search.ToIconString()))
-            {
-                Plugin.ShowIconBrowserWindow(CommandElement.IconID, (iconId) =>
-                {
-                    CommandElement.IconID = iconId;
-                    _iconInputText = $"{iconId}";
-                });
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Search");
-
-            ImGui.Spacing();
-
-            // icon preview
-            if (CommandElement.IconID > 0)
-            {
-                ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(CommandElement.IconID);
-                if (texture != null)
-                {
-                    ImGui.SetCursorPosX(110 * _scale);
-                    ImGui.Image(texture.GetWrapOrEmpty().Handle, new Vector2(80 * _scale));
-                }
-            }
+            DrawIconPickerSection(CommandElement, 66001, ref _iconInputText, "Command");
 
             // draw text
             ImGui.Spacing();
@@ -146,6 +94,11 @@ namespace CherryPie.Config
             // border
             ImGui.Spacing();
             CommandElement.Border.Draw();
+        }
+
+        protected override void OnGameIconSelected(uint iconId)
+        {
+            _iconInputText = $"{iconId}";
         }
 
         private void UpdateAndDrawAutocomplete(bool commandFocused)
@@ -293,7 +246,7 @@ namespace CherryPie.Config
             }
 
             // If picking an emote with an icon and IconID is still default, adopt its icon
-            if (s.Icon > 0 && CommandElement.IconID == 66001)
+            if (s.Icon > 0 && CommandElement.IconType == IconSource.Game && CommandElement.IconID == 66001)
             {
                 CommandElement.IconID = s.Icon;
                 _iconInputText = $"{s.Icon}";

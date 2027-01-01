@@ -76,59 +76,7 @@ namespace CherryPie.Config
 
             ImGui.Spacing();
 
-            // icon id
-            ImGui.PushItemWidth(154 * _scale);
-            string str = _iconInputText;
-            if (ImGui.InputText("Icon ID ##GameMacro", ref str, 100, ImGuiInputTextFlags.CharsDecimal))
-            {
-                _iconInputText = Regex.Replace(str, @"[^\d]", "");
-
-                try
-                {
-                    GameMacroElement.IconID = uint.Parse(_iconInputText);
-                }
-                catch
-                {
-                    GameMacroElement.IconID = 0;
-                }
-            }
-            ImGui.PopItemWidth();
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button("\uf2f9"))
-            {
-                GameMacroElement.IconID = 66001;
-                _iconInputText = "66001";
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Reset to default");
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button(FontAwesomeIcon.Search.ToIconString()))
-            {
-                Plugin.ShowIconBrowserWindow(GameMacroElement.IconID, (iconId) =>
-                {
-                    GameMacroElement.IconID = iconId;
-                    _iconInputText = $"{iconId}";
-                });
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Search");
-
-            ImGui.NewLine();
-
-            // icon
-            if (GameMacroElement.IconID > 0)
-            {
-                ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(GameMacroElement.IconID);
-                if (texture != null)
-                {
-                    ImGui.SetCursorPosX(110 * _scale);
-                    ImGui.Image(texture.GetWrapOrEmpty().Handle, new Vector2(80 * _scale));
-                }
-            }
+            DrawIconPickerSection(GameMacroElement, 66001, ref _iconInputText, "GameMacro");
 
             // draw text
             ImGui.Spacing();
@@ -137,6 +85,11 @@ namespace CherryPie.Config
             // border
             ImGui.NewLine();
             GameMacroElement.Border.Draw();
+        }
+
+        protected override void OnGameIconSelected(uint iconId)
+        {
+            _iconInputText = $"{iconId}";
         }
     }
 }

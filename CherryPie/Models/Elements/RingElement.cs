@@ -10,10 +10,22 @@ using CherryPie.Helpers;
 
 namespace CherryPie.Models.Elements
 {
+    public enum IconSource
+    {
+        Game = 0,
+        Dalamud = 1,
+        Custom = 2,
+        Plugin = 3
+    }
+
     [JsonConverter(typeof(RingElementConverter))]
     public abstract class RingElement
     {
         public uint IconID { get; set; }
+        public IconSource IconType { get; set; } = IconSource.Game;
+        public int FontAwesomeIconId { get; set; } = 0;
+        public Vector4 IconColor { get; set; } = Vector4.One;
+        public string CustomIconPath { get; set; } = "";
         public ItemBorder Border { get; set; } = ItemBorder.GlobalBorderSettingsCopy();
 
         public virtual void Draw(Vector2 position, Vector2 size, float scale, bool selected, uint color, float alpha, bool tooltip, ImDrawListPtr drawList)
@@ -30,7 +42,7 @@ namespace CherryPie.Models.Elements
             }
 
             position = position - size / 2f;
-            DrawHelper.DrawIcon(IconID, isHQ(), position, size, alpha, drawList);
+            DrawHelper.DrawElementIcon(this, position, size, alpha, drawList);
 
             if (Border.Thickness > 0)
             {
@@ -93,6 +105,26 @@ namespace CherryPie.Models.Elements
             return (objectType == typeof(RingElement));
         }
 
+        private static void ApplyIconFields(RingElement element, JObject jo)
+        {
+            if (jo.GetValue("IconType") != null)
+            {
+                element.IconType = (IconSource)(jo.Value<int?>("IconType") ?? 0);
+            }
+            if (jo.GetValue("FontAwesomeIconId") != null)
+            {
+                element.FontAwesomeIconId = jo.Value<int?>("FontAwesomeIconId") ?? 0;
+            }
+            if (jo.GetValue("IconColor") != null)
+            {
+                element.IconColor = jo.GetValue("IconColor")?.ToObject<Vector4>() ?? Vector4.One;
+            }
+            if (jo.GetValue("CustomIconPath") != null)
+            {
+                element.CustomIconPath = jo.Value<string>("CustomIconPath") ?? "";
+            }
+        }
+
         public override object ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             try
@@ -103,29 +135,22 @@ namespace CherryPie.Models.Elements
                 if (type != null)
                 {
                     ItemBorder border = jo.GetValue("Border")?.ToObject<ItemBorder>() ?? ItemBorder.Default();
+                    RingElement? result = null;
 
                     if (type.Contains("ActionElement"))
                     {
                         uint actionId = jo.Value<uint>("ActionID");
-
-                        ActionElement element = new ActionElement(actionId);
-                        element.Border = border;
-                        return element;
+                        result = new ActionElement(actionId);
                     }
-
-                    if (type.Contains("ItemElement"))
+                    else if (type.Contains("ItemElement"))
                     {
                         uint itemId = jo.Value<uint>("ItemID");
                         bool hq = jo.Value<bool>("HQ");
                         string name = jo.Value<string>("Name") ?? "";
                         uint iconId = jo.Value<uint>("IconID");
-
-                        ItemElement element = new ItemElement(itemId, hq, name, iconId);
-                        element.Border = border;
-                        return element;
+                        result = new ItemElement(itemId, hq, name, iconId);
                     }
-
-                    if (type.Contains("GearSetElement"))
+                    else if (type.Contains("GearSetElement"))
                     {
                         uint gearSetId = jo.Value<uint>("GearSetID");
                         bool useId = jo.GetValue("UseID") != null ? jo.Value<bool>("UseID") : true;
@@ -133,13 +158,9 @@ namespace CherryPie.Models.Elements
                         bool drawText = jo.GetValue("DrawText") != null ? jo.Value<bool>("DrawText") : true;
                         bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null ? jo.Value<bool>("DrawTextOnlyWhenSelected") : false;
                         uint jobId = jo.Value<uint>("JobID");
-                        
-                        GearSetElement element = new GearSetElement(gearSetId, useId, name, drawText, drawTextOnlyWhenSelected, jobId);
-                        element.Border = border;
-                        return element;
+                        result = new GearSetElement(gearSetId, useId, name, drawText, drawTextOnlyWhenSelected, jobId);
                     }
-
-                    if (type.Contains("GameMacro"))
+                    else if (type.Contains("GameMacro"))
                     {
                         string name = jo.Value<string>("Name") ?? "";
                         int id = jo.Value<int>("Identifier");
@@ -147,46 +168,31 @@ namespace CherryPie.Models.Elements
                         bool drawText = jo.GetValue("DrawText") != null ? jo.Value<bool>("DrawText") : true;
                         bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null ? jo.Value<bool>("DrawTextOnlyWhenSelected") : false;
                         uint iconId = jo.Value<uint>("IconID");
-
-                        GameMacroElement element = new GameMacroElement(name, id, shared, drawText, drawTextOnlyWhenSelected, iconId);
-                        element.Border = border;
-                        return element;
+                        result = new GameMacroElement(name, id, shared, drawText, drawTextOnlyWhenSelected, iconId);
                     }
-
-                    if (type.Contains("Macro") || type.Contains("Command"))
+                    else if (type.Contains("Macro") || type.Contains("Command"))
                     {
                         string name = jo.Value<string>("Name") ?? "";
                         string command = jo.Value<string>("Command") ?? "";
                         bool drawText = jo.GetValue("DrawText") != null ? jo.Value<bool>("DrawText") : true;
                         bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null ? jo.Value<bool>("DrawTextOnlyWhenSelected") : false;
                         uint iconId = jo.Value<uint>("IconID");
-
-                        CommandElement element = new CommandElement(name, command, drawText, drawTextOnlyWhenSelected, iconId);
-                        element.Border = border;
-                        return element;
+                        result = new CommandElement(name, command, drawText, drawTextOnlyWhenSelected, iconId);
                     }
-
-                    if (type.Contains("EmoteElement"))
+                    else if (type.Contains("EmoteElement"))
                     {
                         string name = jo.Value<string>("Name") ?? "";
                         string command = jo.Value<string>("Command") ?? "";
                         bool drawText = jo.GetValue("DrawText") != null ? jo.Value<bool>("DrawText") : true;
                         bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null ? jo.Value<bool>("DrawTextOnlyWhenSelected") : false;
                         uint iconId = jo.Value<uint>("IconID");
-
-                        EmoteElement element = new EmoteElement(name, command, drawText, drawTextOnlyWhenSelected, iconId);
-                        element.Border = border;
-                        return element;
+                        result = new EmoteElement(name, command, drawText, drawTextOnlyWhenSelected, iconId);
                     }
-
-                    if (type.Contains("SpacerElement"))
+                    else if (type.Contains("SpacerElement"))
                     {
-                        SpacerElement element = new SpacerElement();
-                        element.Border = border;
-                        return element;
+                        result = new SpacerElement();
                     }
-
-                    if (type.Contains("ExtraElement"))
+                    else if (type.Contains("ExtraElement"))
                     {
                         ExtraActionKind kind = (ExtraActionKind)(jo.Value<int?>("Kind") ?? 0);
                         uint targetId = jo.Value<uint>("TargetID");
@@ -194,13 +200,9 @@ namespace CherryPie.Models.Elements
                         bool drawText = jo.GetValue("DrawText") != null && jo.Value<bool>("DrawText");
                         bool drawTextOnlyWhenSelected = jo.GetValue("DrawTextOnlyWhenSelected") != null && jo.Value<bool>("DrawTextOnlyWhenSelected");
                         uint iconId = jo.Value<uint>("IconID");
-
-                        ExtraElement element = new ExtraElement(kind, targetId, name, drawText, drawTextOnlyWhenSelected, iconId);
-                        element.Border = border;
-                        return element;
+                        result = new ExtraElement(kind, targetId, name, drawText, drawTextOnlyWhenSelected, iconId);
                     }
-
-                    if (type.Contains("NestedRing"))
+                    else if (type.Contains("NestedRing"))
                     {
                         string ringName = jo.Value<string>("RingName") ?? "";
                         float activationTime = jo.Value<float>("ActivationTime");
@@ -213,8 +215,14 @@ namespace CherryPie.Models.Elements
 
                         NestedRingElement element = new NestedRingElement(ringName, activationTime, drawText, keepCenter, clickToActivate, iconId);
                         element.DrawTextOnlyWhenSelected = drawTextOnlyWhenSelected;
-                        element.Border = border;
-                        return element;
+                        result = element;
+                    }
+
+                    if (result != null)
+                    {
+                        result.Border = border;
+                        ApplyIconFields(result, jo);
+                        return result;
                     }
                 }
             }

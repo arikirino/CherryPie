@@ -1,3 +1,5 @@
+using Dalamud;
+using Dalamud.Interface;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Bindings.ImGui;
 using System;
@@ -11,6 +13,34 @@ namespace CherryPie.Helpers
     {
         public static bool DefaultFontBuilt { get; private set; }
         public static IFontHandle? DefaultFont { get; private set; } = null!;
+        public static IFontHandle? LargeIconFont { get; private set; } = null!;
+
+        public static ILockedImFont? LockIconFont()
+        {
+            if (LargeIconFont != null && LargeIconFont.Available)
+            {
+                return LargeIconFont.Lock();
+            }
+
+            return null;
+        }
+
+        public static void LoadIconFont()
+        {
+            LargeIconFont?.Dispose();
+            LargeIconFont = null;
+
+            try
+            {
+                LargeIconFont = Plugin.UiBuilder.FontAtlas.NewDelegateFontHandle(
+                    e => e.OnPreBuild(tk => tk.AddDalamudAssetFont(DalamudAsset.FontAwesomeFreeSolid, new SafeFontConfig { SizePx = 48 }))
+                );
+            }
+            catch (Exception e)
+            {
+                Plugin.Logger.Warning("Failed to load high-res icon font, falling back to default: " + e.Message);
+            }
+        }
 
         private static bool _fontPushed = false;
         private static List<(string Label, string FileName)>? _systemFonts;
@@ -55,6 +85,13 @@ namespace CherryPie.Helpers
             DefaultFont?.Dispose();
             DefaultFont = null;
             DefaultFontBuilt = false;
+        }
+
+        public static void ClearAllFonts()
+        {
+            ClearFont();
+            LargeIconFont?.Dispose();
+            LargeIconFont = null;
         }
 
         public static unsafe void LoadFont()

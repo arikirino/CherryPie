@@ -1,6 +1,7 @@
 using Dalamud.Game;
 using Dalamud.Game.Command;
 using Dalamud.Interface;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Interface.ManagedFontAtlas;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Utility;
@@ -62,6 +63,7 @@ namespace CherryPie
         private static KeyBindWindow _keyBindWindow = null!;
 
         public static RingsManager RingsManager = null!;
+        public static FileDialogManager FileDialogManager { get; private set; } = new();
 
         public static ISharedImmediateTexture? RingBackground;
         public static ISharedImmediateTexture? GridBackgroundImage;
@@ -145,6 +147,7 @@ namespace CherryPie
 
             LoadGridBackgroundImage();
             FontsHelper.LoadFont();
+            FontsHelper.LoadIconFont();
 
             CreateWindows();
 
@@ -325,9 +328,9 @@ namespace CherryPie
             }
         }
 
-        public static void ShowIconBrowserWindow(uint selectedIconId, Action<uint> onSelect)
+        public static void ShowIconBrowserWindow(RingElement element, Action<IconSelection> onSelect)
         {
-            _iconBrowserWindow._selectedId = selectedIconId;
+            _iconBrowserWindow.SetSelectionFrom(element);
             _iconBrowserWindow.OnSelect = onSelect;
             _iconBrowserWindow.IsOpen = true;
         }
@@ -351,6 +354,7 @@ namespace CherryPie
             if (Settings == null || !ClientState.IsLoggedIn) return;
 
             _windowSystem?.Draw();
+            FileDialogManager.Draw();
             RingsManager?.Draw();
         }
 
@@ -383,7 +387,7 @@ namespace CherryPie
             UiBuilder.Draw -= Draw;
             UiBuilder.OpenConfigUi -= OpenConfigUi;
 
-            FontsHelper.ClearFont();
+            FontsHelper.ClearAllFonts();
             UiBuilder.CreateFontAtlas(FontAtlasAutoRebuildMode.Async, false, null);
         }
     }

@@ -52,6 +52,7 @@ namespace CherryPie.Config
             {
                 NestedRingElement.RingName = _inputText;
             }
+            ImGui.PopItemWidth();
 
             // activation
             if (ImGui.RadioButton("Click to Activate", NestedRingElement.ClickToActivate))
@@ -69,6 +70,7 @@ namespace CherryPie.Config
             {
                 ImGui.PushItemWidth(182 * _scale);
                 ImGui.DragFloat("Activation Time ##NestedRing", ref NestedRingElement.ActivationTime, 0.1f, 0.2f, 5f);
+                ImGui.PopItemWidth();
                 DrawHelper.SetTooltip("Hover delay in seconds");
             }
 
@@ -77,58 +79,7 @@ namespace CherryPie.Config
 
             ImGui.NewLine();
 
-            // icon id
-            ImGui.PushItemWidth(154 * _scale);
-            string str = _iconInputText;
-            if (ImGui.InputText("Icon ID ##Command", ref str, 100, ImGuiInputTextFlags.CharsDecimal))
-            {
-                _iconInputText = Regex.Replace(str, @"[^\d]", "");
-
-                try
-                {
-                    NestedRingElement.IconID = uint.Parse(_iconInputText);
-                }
-                catch
-                {
-                    NestedRingElement.IconID = 0;
-                }
-            }
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button("\uf2f9"))
-            {
-                NestedRingElement.IconID = 66001;
-                _iconInputText = "66001";
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Reset to default");
-
-            ImGui.SameLine();
-            ImGui.PushFont(UiBuilder.IconFont);
-            if (ImGui.Button(FontAwesomeIcon.Search.ToIconString()))
-            {
-                Plugin.ShowIconBrowserWindow(NestedRingElement.IconID, (iconId) =>
-                {
-                    NestedRingElement.IconID = iconId;
-                    _iconInputText = $"{iconId}";
-                });
-            }
-            ImGui.PopFont();
-            DrawHelper.SetTooltip("Search");
-
-            ImGui.NewLine();
-
-            // icon
-            if (NestedRingElement.IconID > 0)
-            {
-                ISharedImmediateTexture? texture = TexturesHelper.GetTextureFromIconId(NestedRingElement.IconID);
-                if (texture != null)
-                {
-                    ImGui.SetCursorPosX(110 * _scale);
-                    ImGui.Image(texture.GetWrapOrEmpty().Handle, new Vector2(80 * _scale));
-                }
-            }
+            DrawIconPickerSection(NestedRingElement, 66319, ref _iconInputText, "NestedRing");
 
             // draw text
             ImGui.NewLine();
@@ -136,6 +87,11 @@ namespace CherryPie.Config
 
             // border
             NestedRingElement.Border.Draw();
+        }
+
+        protected override void OnGameIconSelected(uint iconId)
+        {
+            _iconInputText = $"{iconId}";
         }
     }
 }

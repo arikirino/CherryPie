@@ -1,3 +1,4 @@
+using Dalamud.Interface;
 using Dalamud.Interface.Internal;
 using DelvUI.Helpers;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -6,6 +7,7 @@ using System;
 using System.Numerics;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Textures.TextureWraps;
+using CherryPie.Models.Elements;
 
 namespace CherryPie.Helpers
 {
@@ -46,6 +48,94 @@ namespace CherryPie.Helpers
 
             uint color = ColorToU32(1f, 1f, 1f, alpha);
             drawList.AddImage(texture.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
+        }
+
+        public static void DrawElementIcon(RingElement element, Vector2 position, Vector2 size, float alpha, ImDrawListPtr drawList)
+        {
+            switch (element.IconType)
+            {
+                case IconSource.Dalamud:
+                    if (element.FontAwesomeIconId > 0)
+                    {
+                        DrawFontAwesomeIcon((FontAwesomeIcon)element.FontAwesomeIconId, position, size, element.IconColor, alpha, drawList);
+                        return;
+                    }
+                    break;
+
+                case IconSource.Custom:
+                    {
+                        ISharedImmediateTexture? tex = CustomIconsHelper.GetCustomIconTexture(element.CustomIconPath);
+                        if (tex != null)
+                        {
+                            uint color = ColorToU32(1f, 1f, 1f, alpha);
+                            drawList.AddImage(tex.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
+                            return;
+                        }
+                        break;
+                    }
+
+                case IconSource.Plugin:
+                    {
+                        ISharedImmediateTexture? tex = CustomIconsHelper.GetPluginIconTexture(element.CustomIconPath);
+                        if (tex != null)
+                        {
+                            uint color = ColorToU32(1f, 1f, 1f, alpha);
+                            drawList.AddImage(tex.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
+                            return;
+                        }
+                        break;
+                    }
+            }
+
+            if (element.IconID > 0)
+            {
+                DrawIcon(element.IconID, element.isHQ(), position, size, alpha, drawList);
+            }
+        }
+
+        public static void DrawElementIconInLayout(RingElement element, Vector2 size)
+        {
+            Vector2 pos = ImGui.GetCursorScreenPos();
+            ImGui.Dummy(size);
+            DrawElementIcon(element, pos, size, 1f, ImGui.GetWindowDrawList());
+        }
+
+        public static unsafe void DrawFontAwesomeIcon(FontAwesomeIcon icon, Vector2 position, Vector2 size, Vector4 tint, float alpha, ImDrawListPtr drawList)
+        {
+            if (alpha <= 0.01f) return;
+
+            string glyph = icon.ToIconString();
+            if (string.IsNullOrEmpty(glyph)) return;
+
+            float targetSize = MathF.Min(size.X, size.Y) * 0.72f;
+            if (targetSize < 8f) targetSize = 8f;
+
+            using var lockedFont = FontsHelper.LockIconFont();
+            ImFontPtr font = UiBuilder.IconFont;
+            if (lockedFont != null && !lockedFont.ImFont.IsNull && lockedFont.ImFont.FindGlyphNoFallback((ushort)icon) != null)
+            {
+                font = lockedFont.ImFont;
+            }
+
+            float baseFontSize = font.FontSize > 0f ? font.FontSize : 16f;
+            float scaleRatio = targetSize / baseFontSize;
+
+            ImGui.PushFont(font);
+            Vector2 baseGlyphSize = ImGui.CalcTextSize(glyph);
+            ImGui.PopFont();
+
+            Vector2 glyphSize = baseGlyphSize * scaleRatio;
+            Vector2 glyphPos = position + (size - glyphSize) * 0.5f;
+
+            uint outlineCol = ColorToU32(0f, 0f, 0f, 0.85f * alpha);
+            uint fillCol = ColorToU32(tint.X, tint.Y, tint.Z, tint.W * alpha);
+
+            float d = MathF.Max(1f, targetSize * 0.03f);
+            drawList.AddText(font, targetSize, new Vector2(glyphPos.X - d, glyphPos.Y - d), outlineCol, glyph);
+            drawList.AddText(font, targetSize, new Vector2(glyphPos.X + d, glyphPos.Y - d), outlineCol, glyph);
+            drawList.AddText(font, targetSize, new Vector2(glyphPos.X - d, glyphPos.Y + d), outlineCol, glyph);
+            drawList.AddText(font, targetSize, new Vector2(glyphPos.X + d, glyphPos.Y + d), outlineCol, glyph);
+            drawList.AddText(font, targetSize, glyphPos, fillCol, glyph);
         }
 
         public static void DrawOutlinedText(string text, Vector2 pos, bool centered, float scale, ImDrawListPtr drawList, int? thicknessOverride = null, float alpha = 1f)
