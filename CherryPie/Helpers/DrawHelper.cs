@@ -64,11 +64,11 @@ namespace CherryPie.Helpers
 
                 case IconSource.Custom:
                     {
-                        ISharedImmediateTexture? tex = CustomIconsHelper.GetCustomIconTexture(element.CustomIconPath);
-                        if (tex != null)
+                        IDalamudTextureWrap? wrap = CustomIconsHelper.GetCustomIconWrap(element.CustomIconPath);
+                        if (wrap != null)
                         {
                             uint color = ColorToU32(1f, 1f, 1f, alpha);
-                            drawList.AddImage(tex.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
+                            drawList.AddImage(wrap.Handle, position, position + size, Vector2.Zero, Vector2.One, color);
                             return;
                         }
                         break;
@@ -76,11 +76,11 @@ namespace CherryPie.Helpers
 
                 case IconSource.Plugin:
                     {
-                        ISharedImmediateTexture? tex = CustomIconsHelper.GetPluginIconTexture(element.CustomIconPath);
-                        if (tex != null)
+                        IDalamudTextureWrap? wrap = CustomIconsHelper.GetPluginIconWrap(element.CustomIconPath);
+                        if (wrap != null)
                         {
                             uint color = ColorToU32(1f, 1f, 1f, alpha);
-                            drawList.AddImage(tex.GetWrapOrEmpty().Handle, position, position + size, Vector2.Zero, Vector2.One, color);
+                            drawList.AddImage(wrap.Handle, position, position + size, Vector2.Zero, Vector2.One, color);
                             return;
                         }
                         break;

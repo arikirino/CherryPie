@@ -1,4 +1,5 @@
 using Dalamud.Interface.Textures;
+using Dalamud.Interface.Textures.TextureWraps;
 using Dalamud.Plugin;
 using DelvUI.Helpers;
 using Newtonsoft.Json.Linq;
@@ -182,6 +183,13 @@ namespace CherryPie.Helpers
             return TexturesHelper.GetTextureFromPath(fullPath);
         }
 
+        public static IDalamudTextureWrap? GetCustomIconWrap(string storedPath)
+        {
+            string fullPath = ResolveCustomIconPath(storedPath);
+            if (string.IsNullOrEmpty(fullPath) || !File.Exists(fullPath)) return null;
+            return TexturesHelper.GetDownsampledIconWrap(fullPath);
+        }
+
         public static void OpenCustomIconsFolder()
         {
             try
@@ -273,6 +281,27 @@ namespace CherryPie.Helpers
             {
                 _pluginPathCache[internalName] = found;
                 return TexturesHelper.GetTextureFromPath(found);
+            }
+
+            return null;
+        }
+
+        public static IDalamudTextureWrap? GetPluginIconWrap(string internalName)
+        {
+            if (string.IsNullOrWhiteSpace(internalName)) return null;
+
+            if (_pluginPathCache.TryGetValue(internalName, out string? cached) && !string.IsNullOrEmpty(cached) && File.Exists(cached))
+            {
+                return TexturesHelper.GetDownsampledIconWrap(cached);
+            }
+
+            string? xivLauncherRoot = GetXivLauncherRoot();
+            string installedPluginsDir = xivLauncherRoot != null ? Path.Combine(xivLauncherRoot, "installedPlugins") : "";
+            string? found = FindLocalPluginIcon(internalName, null, installedPluginsDir);
+            if (!string.IsNullOrEmpty(found) && File.Exists(found))
+            {
+                _pluginPathCache[internalName] = found;
+                return TexturesHelper.GetDownsampledIconWrap(found);
             }
 
             return null;

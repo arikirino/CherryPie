@@ -42,6 +42,11 @@ namespace CherryPie.Models.Elements
             }
 
             position = position - size / 2f;
+            if (MathF.Abs(size.X - MathF.Round(size.X)) < 0.05f && MathF.Abs(size.Y - MathF.Round(size.Y)) < 0.05f)
+            {
+                position = new Vector2(MathF.Round(position.X), MathF.Round(position.Y));
+                size = new Vector2(MathF.Round(size.X), MathF.Round(size.Y));
+            }
             DrawHelper.DrawElementIcon(this, position, size, alpha, drawList);
 
             if (Border.Thickness > 0)

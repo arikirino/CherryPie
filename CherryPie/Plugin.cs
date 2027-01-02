@@ -38,6 +38,7 @@ namespace CherryPie
         public static IKeyState KeyState { get; private set; } = null!;
         public static IPluginLog Logger { get; private set; } = null!;
         public static ITextureProvider TextureProvider { get; private set; } = null!;
+        public static ITextureReadbackProvider TextureReadbackProvider { get; private set; } = null!;
         public static ITextureSubstitutionProvider TextureSubstitutionProvider { get; private set; } = null!;
 
         public static string AssemblyLocation { get; private set; } = "";
@@ -84,6 +85,7 @@ namespace CherryPie
             IKeyState keyState,
             IPluginLog logger,
             ITextureProvider textureProvider,
+            ITextureReadbackProvider textureReadbackProvider,
             ITextureSubstitutionProvider textureSubstitutionProvider
         )
         {
@@ -100,6 +102,7 @@ namespace CherryPie
             KeyState = keyState;
             Logger = logger;
             TextureProvider = textureProvider;
+            TextureReadbackProvider = textureReadbackProvider;
             TextureSubstitutionProvider = textureSubstitutionProvider;
 
             if (pluginInterface.AssemblyLocation.DirectoryName != null)
@@ -388,6 +391,7 @@ namespace CherryPie
             UiBuilder.OpenConfigUi -= OpenConfigUi;
 
             FontsHelper.ClearAllFonts();
+            DelvUI.Helpers.TexturesHelper.Dispose();
             UiBuilder.CreateFontAtlas(FontAtlasAutoRebuildMode.Async, false, null);
         }
     }
